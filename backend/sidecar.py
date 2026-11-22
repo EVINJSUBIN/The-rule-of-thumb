@@ -760,7 +760,7 @@ def process_command(cmd, payload):
     elif cmd == "docs_search":
         return handle_docs_search(payload.get("slug"), payload.get("query"), payload.get("type_name") or payload.get("type") or "")
     elif cmd == "docs_get":
-        return handle_docs_get(payload.get("slug"), payload.get("doc_path"))
+        return handle_docs_get(payload.get("slug"), payload.get("doc_path") or payload.get("docPath"))
     elif cmd == "audit_log":
         return handle_audit_log(
             payload.get("tool_name"),

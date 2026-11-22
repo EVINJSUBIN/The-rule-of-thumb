@@ -55,8 +55,7 @@ fn docs_available() -> Result<String, String> {
 
 #[tauri::command]
 fn docs_download(slug: String) -> Result<String, String> {
-    let payload = format!("{{\"slug\":\"{}\"}}", slug);
-    call_sidecar("docs_download", Some(&payload), None)
+    sidecar_json("docs_download", serde_json::json!({ "slug": slug }))
 }
 
 #[tauri::command]
@@ -66,14 +65,12 @@ fn docs_installed() -> Result<String, String> {
 
 #[tauri::command]
 fn docs_search(slug: String, query: String) -> Result<String, String> {
-    let payload = format!("{{\"slug\":\"{}\",\"query\":\"{}\"}}", slug, query);
-    call_sidecar("docs_search", Some(&payload), None)
+    sidecar_json("docs_search", serde_json::json!({ "slug": slug, "query": query }))
 }
 
 #[tauri::command]
 fn docs_get(slug: String, doc_path: String) -> Result<String, String> {
-    let payload = format!("{{\"slug\":\"{}\",\"doc_path\":\"{}\"}}", slug, doc_path);
-    call_sidecar("docs_get", Some(&payload), None)
+    sidecar_json("docs_get", serde_json::json!({ "slug": slug, "doc_path": doc_path }))
 }
 
 #[tauri::command]
@@ -183,6 +180,34 @@ fn git_status(folder: String) -> Result<String, String> {
     sidecar_json("git_status", serde_json::json!({ "folder": folder }))
 }
 
+#[tauri::command]
+fn app_minimize(window: tauri::Window) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn app_toggle_maximize(window: tauri::Window) -> Result<(), String> {
+    if let Ok(is_max) = window.is_maximized() {
+        if is_max {
+            window.unmaximize().map_err(|e| e.to_string())
+        } else {
+            window.maximize().map_err(|e| e.to_string())
+        }
+    } else {
+        window.maximize().map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
+fn app_close(window: tauri::Window) -> Result<(), String> {
+    window.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn app_start_drag(window: tauri::Window) -> Result<(), String> {
+    window.start_dragging().map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -209,7 +234,11 @@ pub fn run() {
             rule_status,
             projects_list,
             projects_add,
-            git_status
+            git_status,
+            app_minimize,
+            app_toggle_maximize,
+            app_close,
+            app_start_drag
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

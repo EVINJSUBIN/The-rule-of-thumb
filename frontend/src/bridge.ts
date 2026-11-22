@@ -12,6 +12,19 @@ declare global {
 
 export const hasTauri = typeof window !== 'undefined' && !!window.__TAURI__?.core
 
+export async function windowMinimize() {
+  await callBackend("app_minimize")
+}
+export async function windowToggleMaximize() {
+  await callBackend("app_toggle_maximize")
+}
+export async function windowClose() {
+  await callBackend("app_close")
+}
+export async function windowStartDrag() {
+  await callBackend("app_start_drag")
+}
+
 const SIDECAR_COMMANDS: Record<string, string> = {
   list_files: "list",
   read_file: "read",
@@ -30,7 +43,14 @@ function sidecarPayload(args: Record<string, any>) {
 export async function callBackend<T = any>(cmd: string, args: Record<string, any> = {}): Promise<T> {
   if (hasTauri && window.__TAURI__?.core) {
     try {
-      const res = await window.__TAURI__.core.invoke(cmd, args)
+      const tauriArgs: Record<string, any> = { ...args }
+      for (const [key, value] of Object.entries(args)) {
+        const camel = key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase())
+        tauriArgs[camel] = value
+        const snake = key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
+        tauriArgs[snake] = value
+      }
+      const res = await window.__TAURI__.core.invoke(cmd, tauriArgs)
       return typeof res === 'string' ? JSON.parse(res) : res
     } catch (err) {
       console.error(`Tauri invoke [${cmd}] error:`, err)
