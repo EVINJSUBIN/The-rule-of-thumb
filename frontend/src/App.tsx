@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react"
 import { callBackend } from "@/src/bridge"
 import { Console, type PageId } from "@/src/console"
+import { ErrorBoundary } from "@/src/ErrorBoundary"
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<"dashboard" | "docs" | "files" | "ai" | "tracker" | "errors">("dashboard")
@@ -255,9 +256,10 @@ export default function App() {
     if (res && typeof res.active_type === "string") setActiveDocType(res.active_type)
   }
 
-  const handleOpenDocArticle = async (path: string) => {
+  const handleOpenDocArticle = async (path: string, slug?: string) => {
+    const targetSlug = slug || activeDocSlug
     setCurrentDocTitle(path)
-    const res = await callBackend("docs_get", { slug: activeDocSlug, doc_path: path })
+    const res = await callBackend("docs_get", { slug: targetSlug, doc_path: path, docPath: path })
     if (res && res.html) {
       setDocHtml(res.html)
     }
@@ -330,59 +332,61 @@ export default function App() {
   }
 
   return (
-    <Console
-      page={activeTab}
-      onPage={openPage}
-      chatOpen={chatOpen}
-      setChatOpen={setChatOpen}
-      sidecarLive={sidecarLive}
-      stats={stats}
-      installedDocs={installedDocs}
-      activeDocSlug={activeDocSlug}
-      setActiveDocSlug={setActiveDocSlug}
-      docSearchResults={docSearchResults}
-      docTypes={docTypes}
-      activeDocType={activeDocType}
-      docQuery={docQuery}
-      downloadSlug={downloadSlug}
-      setDownloadSlug={setDownloadSlug}
-      docHtml={docHtml}
-      currentDocTitle={currentDocTitle}
-      fileList={fileList}
-      currentFile={currentFile}
-      fileContent={fileContent}
-      setFileContent={setFileContent}
-      fileNote={fileNote}
-      timerRunning={timerRunning}
-      setTimerRunning={setTimerRunning}
-      timerSeconds={timerSeconds}
-      sessionNote={sessionNote}
-      sessions={sessions}
-      storedKeys={storedKeys}
-      liveKeys={liveKeys}
-      typingLogic={typingLogic}
-      rule={rule}
-      tasks={tasks}
-      errorText={errorText}
-      setErrorText={setErrorText}
-      errorNote={errorNote}
-      errorHistory={errorHistory}
-      auditLogs={auditLogs}
-      formatTimer={formatTimer}
-      refreshDocs={refreshDocs}
-      refreshFiles={refreshFiles}
-      handleDownloadDoc={handleDownloadDoc}
-      handleSearchDocs={handleSearchDocs}
-      handleOpenDocArticle={handleOpenDocArticle}
-      handleOpenFile={handleOpenFile}
-      handleSaveFile={handleSaveFile}
-      stopAndRecord={() => { void stopAndRecord() }}
-      markTask={(id, status) => { void markTask(id, status) }}
-      analyzeError={() => { void analyzeError() }}
-      projects={projects}
-      project={project}
-      chooseProject={chooseProject}
-      createProject={createProject}
-    />
+    <ErrorBoundary fallbackTitle="Application Error Restored Safely">
+      <Console
+        page={activeTab}
+        onPage={openPage}
+        chatOpen={chatOpen}
+        setChatOpen={setChatOpen}
+        sidecarLive={sidecarLive}
+        stats={stats}
+        installedDocs={installedDocs}
+        activeDocSlug={activeDocSlug}
+        setActiveDocSlug={setActiveDocSlug}
+        docSearchResults={docSearchResults}
+        docTypes={docTypes}
+        activeDocType={activeDocType}
+        docQuery={docQuery}
+        downloadSlug={downloadSlug}
+        setDownloadSlug={setDownloadSlug}
+        docHtml={docHtml}
+        currentDocTitle={currentDocTitle}
+        fileList={fileList}
+        currentFile={currentFile}
+        fileContent={fileContent}
+        setFileContent={setFileContent}
+        fileNote={fileNote}
+        timerRunning={timerRunning}
+        setTimerRunning={setTimerRunning}
+        timerSeconds={timerSeconds}
+        sessionNote={sessionNote}
+        sessions={sessions}
+        storedKeys={storedKeys}
+        liveKeys={liveKeys}
+        typingLogic={typingLogic}
+        rule={rule}
+        tasks={tasks}
+        errorText={errorText}
+        setErrorText={setErrorText}
+        errorNote={errorNote}
+        errorHistory={errorHistory}
+        auditLogs={auditLogs}
+        formatTimer={formatTimer}
+        refreshDocs={refreshDocs}
+        refreshFiles={refreshFiles}
+        handleDownloadDoc={handleDownloadDoc}
+        handleSearchDocs={handleSearchDocs}
+        handleOpenDocArticle={handleOpenDocArticle}
+        handleOpenFile={handleOpenFile}
+        handleSaveFile={handleSaveFile}
+        stopAndRecord={() => { void stopAndRecord() }}
+        markTask={(id, status) => { void markTask(id, status) }}
+        analyzeError={() => { void analyzeError() }}
+        projects={projects}
+        project={project}
+        chooseProject={chooseProject}
+        createProject={createProject}
+      />
+    </ErrorBoundary>
   )
 }
