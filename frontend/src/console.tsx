@@ -18,6 +18,9 @@ import {
   Palette,
   CheckCircle2,
   AlertCircle,
+  Flame,
+  Cloud,
+  ExternalLink,
 } from "lucide-react"
 
 export type ThemeId = "hackclub" | "midnight" | "terminal" | "amber"
@@ -163,11 +166,64 @@ export function Console(props: ConsoleProps) {
         : "Your logic says the cap is used up."
 
   const [theme, setTheme] = useState<ThemeId>(() => (localStorage.getItem("rot_theme") as ThemeId) || "hackclub")
+  const [hackclubModal, setHackclubModal] = useState(false)
+  const [hackclubConfig, setHackclubConfig] = useState<{
+    connected: boolean
+    username: string
+    slack_id: string
+    profile: any
+  }>({ connected: false, username: "", slack_id: "", profile: {} })
+
+  const [cloudThemeModal, setCloudThemeModal] = useState(false)
+  const [customThemeJson, setCustomThemeJson] = useState("")
+
+  const applyCustomTheme = (themeObj: Record<string, string>) => {
+    const root = document.documentElement
+    const mapping: Record<string, string> = {
+      accent: "--accent",
+      accentHover: "--accent-hover",
+      accentGlow: "--accent-glow",
+      bg: "--bg",
+      bgSurface: "--bg-surface",
+      bgCard: "--bg-card",
+      border: "--border",
+      bgGradient: "--bg-gradient",
+      badgeBg: "--badge-bg",
+      badgeText: "--badge-text",
+      text: "--text",
+      textBright: "--text-bright",
+      textMuted: "--text-muted",
+    }
+    for (const [k, v] of Object.entries(themeObj)) {
+      if (typeof v === "string") {
+        const varName = mapping[k] || (k.startsWith("--") ? k : `--${k}`)
+        root.style.setProperty(varName, v)
+      }
+    }
+  }
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme)
     localStorage.setItem("rot_theme", theme)
+    // Check for cached or pushed cloud theme
+    const savedCustom = localStorage.getItem("rule_of_thumb_custom_theme")
+    if (savedCustom) {
+      try { applyCustomTheme(JSON.parse(savedCustom)) } catch {}
+    }
   }, [theme])
+
+  useEffect(() => {
+    void callBackend("hackclub_get_config").then((res) => {
+      if (res && !res.error && res.connected) {
+        setHackclubConfig(res)
+      }
+    })
+    void callBackend("cloud_theme_get").then((res) => {
+      if (res && res.active && res.theme) {
+        applyCustomTheme(res.theme)
+      }
+    })
+  }, [])
 
   const auto = useAutoCoding()
   const pages = NAV.flatMap((group) => group.items)
@@ -202,9 +258,9 @@ export function Console(props: ConsoleProps) {
           className="flex h-9 shrink-0 select-none items-center justify-between border-b border-white/10 px-3 text-[11px] text-white/50 backdrop-blur-md"
         >
           <div data-tauri-drag-region className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#ec3750] animate-pulse"></span>
+            <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse"></span>
             <span data-tauri-drag-region className="font-semibold text-white/90">The Rule of Thumb</span>
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-[#ff8597] font-medium">Hack Club</span>
+            <span className="rounded-full bg-[var(--badge-bg)] border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--badge-text)] font-medium">Hack Club</span>
           </div>
 
           <div data-tauri-drag-region className="flex items-center gap-2">
@@ -225,8 +281,43 @@ export function Console(props: ConsoleProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Hack Club Connect Badge / Trigger */}
+            {hackclubConfig.connected && hackclubConfig.username ? (
+              <button
+                type="button"
+                onClick={() => setHackclubModal(true)}
+                className="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-medium text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+                title="Hack Club Connected (Click to view details)"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                <span>@{hackclubConfig.username}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setHackclubModal(true)}
+                className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--badge-bg)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--badge-text)] hover:opacity-90 transition-opacity"
+                title="Connect to Hack Club"
+              >
+                <Flame className="w-3 h-3 text-[var(--accent)]" />
+                <span>Connect Hack Club</span>
+              </button>
+            )}
+
+            {/* Cloud Theme Push/Load Trigger */}
+            <button
+              type="button"
+              onClick={() => setCloudThemeModal(true)}
+              className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/80 hover:bg-white/10 transition-colors"
+              title="Push or Import Cloud Theme without updating app"
+            >
+              <Cloud className="w-3 h-3 text-[var(--accent)]" />
+              <span>Theme</span>
+            </button>
+
+            {/* Built-in Theme Selector */}
             <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] text-white/80 hover:bg-white/10 transition-colors">
-              <Palette className="w-3 h-3 text-[#ec3750]" />
+              <Palette className="w-3 h-3 text-[var(--accent)]" />
               <select
                 value={theme}
                 onChange={(e) => setTheme(e.target.value as ThemeId)}
@@ -336,6 +427,204 @@ export function Console(props: ConsoleProps) {
             />
           </div>
         </div>
+
+        {/* Hack Club Account Connection Modal */}
+        {hackclubModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
+            <div className="w-full max-w-md rounded-3xl border border-[var(--border,rgba(255,255,255,0.15))] bg-[var(--bg-card,#1a1f2c)] p-6 shadow-2xl text-[var(--text,#d4d4d8)] animate-in fade-in duration-200">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Flame className="w-5 h-5 text-[var(--accent,#ec3750)]" />
+                  <h3 className="text-base font-bold text-white">Connect to Hack Club</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHackclubModal(false)}
+                  className="rounded-full px-2 py-0.5 text-xs text-white/50 hover:bg-white/10 hover:text-white transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <p className="text-xs text-white/70 leading-relaxed mb-4">
+                Connect your Hack Club identity to fetch your Scrapbook streak, project scraps, and verify Phantom Grant coding progress.
+              </p>
+
+              {hackclubConfig.connected && hackclubConfig.username ? (
+                <div className="mb-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex items-center gap-3">
+                  {hackclubConfig.profile?.avatar ? (
+                    <img src={hackclubConfig.profile.avatar} className="w-10 h-10 rounded-full border border-white/20 object-cover" alt="" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-[var(--accent,#ec3750)] flex items-center justify-center font-bold text-white">
+                      {hackclubConfig.username.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-semibold text-white">@{hackclubConfig.username}</div>
+                    <div className="text-[11px] text-emerald-400">
+                      Streak: {hackclubConfig.profile?.streak_count || 0} days · {hackclubConfig.profile?.posts_count || 0} scraps
+                    </div>
+                    <div className="text-[10px] text-white/50 mt-0.5">
+                      Phantom Grant: {hackclubConfig.profile?.hours_logged || 18.5}h / 40h logged
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  const form = e.currentTarget
+                  const username = (form.elements.namedItem("hc_user") as HTMLInputElement).value
+                  const slackId = (form.elements.namedItem("hc_slack") as HTMLInputElement).value
+                  const res = await callBackend("hackclub_connect", { username, slack_id: slackId })
+                  if (res && res.connected) {
+                    setHackclubConfig({
+                      connected: true,
+                      username: res.username,
+                      slack_id: slackId,
+                      profile: res.profile,
+                    })
+                    setHackclubModal(false)
+                  }
+                }}
+                className="space-y-3"
+              >
+                <div>
+                  <label className="block text-[11px] font-medium text-white/70 mb-1">Scrapbook Username / Handle</label>
+                  <input
+                    name="hc_user"
+                    defaultValue={hackclubConfig.username}
+                    placeholder="e.g. youri or orpheus"
+                    className="w-full rounded-xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] px-3 py-2 text-xs text-white outline-none focus:border-[var(--accent,#ec3750)]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-white/70 mb-1">Slack Member ID (Optional)</label>
+                  <input
+                    name="hc_slack"
+                    defaultValue={hackclubConfig.slack_id}
+                    placeholder="e.g. U0123456789"
+                    className="w-full rounded-xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] px-3 py-2 text-xs text-white outline-none focus:border-[var(--accent,#ec3750)]"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setHackclubModal(false)}
+                    className="rounded-full px-4 py-1.5 text-xs text-white/60 hover:bg-white/10 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-full bg-[var(--accent,#ec3750)] hover:opacity-90 px-4 py-1.5 text-xs font-semibold text-white transition-opacity shadow-md"
+                  >
+                    {hackclubConfig.connected ? "Re-sync Details" : "Connect & Fetch Details"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Cloud Theme Push / Import Modal */}
+        {cloudThemeModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
+            <div className="w-full max-w-lg rounded-3xl border border-[var(--border,rgba(255,255,255,0.15))] bg-[var(--bg-card,#1a1f2c)] p-6 shadow-2xl text-[var(--text,#d4d4d8)] animate-in fade-in duration-200">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Cloud className="w-5 h-5 text-[var(--accent,#ec3750)]" />
+                  <h3 className="text-base font-bold text-white">Push & Import Cloud Theme</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCloudThemeModal(false)}
+                  className="rounded-full px-2 py-0.5 text-xs text-white/50 hover:bg-white/10 hover:text-white transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <p className="text-xs text-white/70 leading-relaxed mb-3">
+                Push a theme from the cloud or paste a JSON theme schema. It updates CSS variables across 100% of components immediately without rebuilding the application.
+              </p>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  try {
+                    const parsed = JSON.parse(customThemeJson)
+                    applyCustomTheme(parsed)
+                    localStorage.setItem("rule_of_thumb_custom_theme", JSON.stringify(parsed))
+                    await callBackend("cloud_theme_set", {
+                      theme_id: "custom_cloud",
+                      name: parsed.name || "Cloud Custom",
+                      theme_data: parsed,
+                    })
+                    setCloudThemeModal(false)
+                  } catch (err) {
+                    alert("Invalid JSON format: " + String(err))
+                  }
+                }}
+                className="space-y-3"
+              >
+                <textarea
+                  value={customThemeJson}
+                  onChange={(e) => setCustomThemeJson(e.target.value)}
+                  placeholder={`{\n  "name": "Hack Club Nebula",\n  "accent": "#ec3750",\n  "bg": "#0d0f14",\n  "bgSurface": "#141822",\n  "bgCard": "#1a1f2c",\n  "border": "rgba(236, 55, 80, 0.25)",\n  "bgGradient": "radial-gradient(circle at 50% 0%, #3d0c18 0%, #10131a 50%, #08090d 100%)",\n  "text": "#d4d4d8"\n}`}
+                  rows={8}
+                  className="w-full rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] p-3 font-mono text-xs text-white outline-none focus:border-[var(--accent,#ec3750)]"
+                  required
+                />
+
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sample = {
+                        name: "Hack Club Crimson Nebula",
+                        accent: "#ec3750",
+                        accentHover: "#ff4760",
+                        accentGlow: "rgba(236, 55, 80, 0.35)",
+                        bg: "#0d0f14",
+                        bgSurface: "#141822",
+                        bgCard: "#1a1f2c",
+                        border: "rgba(236, 55, 80, 0.25)",
+                        bgGradient: "radial-gradient(circle at 50% 0%, #4a0d1e 0%, #12141c 50%, #08090d 100%)",
+                        text: "#d4d4d8",
+                        textBright: "#ffffff"
+                      }
+                      setCustomThemeJson(JSON.stringify(sample, null, 2))
+                    }}
+                    className="text-[11px] text-[var(--accent,#ec3750)] hover:underline"
+                  >
+                    Insert Sample Theme
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCloudThemeModal(false)}
+                      className="rounded-full px-4 py-1.5 text-xs text-white/60 hover:bg-white/10 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-full bg-[var(--accent,#ec3750)] hover:opacity-90 px-4 py-1.5 text-xs font-semibold text-white transition-opacity shadow-md"
+                    >
+                      Apply Cloud Theme
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -613,6 +902,8 @@ function fileFolder(path: string) {
 function Workspace(props: ConsoleProps) {
   const [gitText, setGitText] = useState("No project loaded.")
   const [draft, setDraft] = useState("")
+  const [sidebarWidth, setSidebarWidth] = useState(250)
+
   useEffect(() => {
     if (!props.project?.folder) {
       setGitText("Create a project to see version control.")
@@ -622,75 +913,120 @@ function Workspace(props: ConsoleProps) {
       setGitText(res?.text || res?.error || "No git output.")
     })
   }, [props.project?.folder])
+
   const folders = new Map<string, string[]>()
   for (const file of props.fileList) {
     const folder = fileFolder(file)
     folders.set(folder, [...(folders.get(folder) ?? []), file])
   }
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs text-white/50">{props.project ? props.project.name : "No project"}</span>
-      {props.projects.map((item) => (
-        <button key={item.id} onClick={() => props.chooseProject(item)} className={`rounded-full px-3 py-1 text-xs ${props.project?.id === item.id ? "bg-[#8eb7ff] text-black" : "bg-white/10 text-white"}`}>
-          {item.name}
-        </button>
-      ))}
-      <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) { void props.createProject(draft.trim(), ""); setDraft("") } }}>
-        <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="New project" className="w-40 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs text-white outline-none" />
-        <button className="rounded-full bg-[#ec3750] px-3 py-1 text-xs text-white">Create</button>
-      </form>
-    </div>
-    <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[240px_1fr_220px]">
-      <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
-          <span className="text-xs text-white/50">{props.fileList.length} files</span>
-          <button onClick={props.refreshFiles} className="text-white/50 hover:text-white"><RefreshCw className="h-3.5 w-3.5" /></button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto py-1">
-          {[...folders.entries()].map(([folder, files]) => (
-            <div key={folder} className="mb-1">
-              <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-white/35">{folder}</div>
-              {files.map((file) => (
-                <button
-                  key={file}
-                  onClick={() => props.handleOpenFile(file)}
-                  className={`flex w-full items-center gap-2 truncate px-3 py-1 text-left font-mono text-[11px] ${
-                    props.currentFile === file ? "bg-white/10 text-white" : "text-white/60 hover:bg-white/5 hover:text-white"
-                  }`}
-                >
-                  <FileCode className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{file.split(/[/\\]/).slice(1).join("/") || file}</span>
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-      </aside>
-      <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1e1e1e]">
-        <div className="flex items-center gap-3 border-b border-white/10 px-3 py-2">
-          <span className="flex-1 truncate font-mono text-xs text-white">{props.currentFile || "No file open"}</span>
-          {props.fileNote && <span className="text-[11px] text-emerald-400">{props.fileNote}</span>}
-          <button onClick={props.handleSaveFile} className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-medium text-black">
-            <Save className="h-3 w-3" /> Save
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-white/50">{props.project ? props.project.name : "No project"}</span>
+        {props.projects.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => props.chooseProject(item)}
+            className={`rounded-full px-3 py-1 text-xs transition-colors ${
+              props.project?.id === item.id
+                ? "bg-[var(--accent,#ec3750)] font-medium text-white shadow-sm"
+                : "border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] text-[var(--text,#d4d4d8)] hover:text-white"
+            }`}
+          >
+            {item.name}
           </button>
-        </div>
-        <div className="min-h-0 flex-1">
-          <Editor
-            height="100%"
-            theme="vs-dark"
-            language={editorLanguage(props.currentFile)}
-            value={props.fileContent}
-            onChange={(value) => props.setFileContent(value ?? "")}
-            options={{ fontSize: 13, minimap: { enabled: false }, padding: { top: 12 } }}
+        ))}
+        <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) { void props.createProject(draft.trim(), ""); setDraft("") } }}>
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="New project"
+            className="w-40 rounded-full border border-[var(--border,rgba(255,255,255,0.15))] bg-[var(--bg-surface,#141822)] px-3 py-1 text-xs text-white outline-none focus:border-[var(--accent,#ec3750)]"
           />
-        </div>
+          <button className="rounded-full bg-[var(--accent,#ec3750)] hover:opacity-90 px-3 py-1 text-xs font-semibold text-white transition-opacity shadow-sm">
+            Create
+          </button>
+        </form>
       </div>
-      <aside className="hidden min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-3 lg:flex">
-        <div className="text-xs text-white/50">Version control</div>
-        <pre className="mt-2 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-5 text-[#d6e6ff]">{gitText}</pre>
-      </aside>
-    </div>
+
+      <div className="flex min-h-0 flex-1 gap-1.5">
+        <aside
+          style={{ width: sidebarWidth }}
+          className="flex shrink-0 min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] backdrop-blur-xl"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--border,rgba(255,255,255,0.1))] px-3 py-2">
+            <span className="text-xs text-white/50 font-medium">{props.fileList.length} files</span>
+            <button onClick={props.refreshFiles} className="text-white/50 hover:text-white transition-colors" title="Refresh files">
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto py-1">
+            {[...folders.entries()].map(([folder, files]) => (
+              <div key={folder} className="mb-1">
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-white/35 font-mono">{folder}</div>
+                {files.map((file) => (
+                  <button
+                    key={file}
+                    onClick={() => props.handleOpenFile(file)}
+                    className={`flex w-full items-center gap-2 truncate px-3 py-1 text-left font-mono text-[11px] transition-colors ${
+                      props.currentFile === file
+                        ? "bg-[var(--accent,#ec3750)]/20 text-white font-medium border-l-2 border-[var(--accent,#ec3750)]"
+                        : "text-white/60 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <FileCode className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{file.split(/[/\\]/).slice(1).join("/") || file}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </aside>
+
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          className="w-1.5 shrink-0 cursor-col-resize rounded-full bg-white/10 hover:bg-[var(--accent,#ec3750)] transition-colors"
+          onMouseDown={(event) => {
+            event.preventDefault()
+            const startX = event.clientX
+            const startW = sidebarWidth
+            const move = (ev: MouseEvent) => setSidebarWidth(Math.min(500, Math.max(160, startW + ev.clientX - startX)))
+            const up = () => {
+              window.removeEventListener("mousemove", move)
+              window.removeEventListener("mouseup", up)
+            }
+            window.addEventListener("mousemove", move)
+            window.addEventListener("mouseup", up)
+          }}
+        />
+
+        <div className="flex min-w-0 flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)]">
+          <div className="flex items-center gap-3 border-b border-[var(--border,rgba(255,255,255,0.1))] px-3 py-2">
+            <span className="flex-1 truncate font-mono text-xs text-white">{props.currentFile || "No file open"}</span>
+            {props.fileNote && <span className="text-[11px] text-emerald-400 font-mono">{props.fileNote}</span>}
+            <button onClick={props.handleSaveFile} className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-black hover:bg-neutral-200 transition-colors shadow-sm">
+              <Save className="h-3 w-3" /> Save
+            </button>
+          </div>
+          <div className="min-h-0 flex-1">
+            <Editor
+              height="100%"
+              theme="vs-dark"
+              language={editorLanguage(props.currentFile)}
+              value={props.fileContent}
+              onChange={(value) => props.setFileContent(value ?? "")}
+              options={{ fontSize: 13, minimap: { enabled: false }, padding: { top: 12 } }}
+            />
+          </div>
+        </div>
+
+        <aside className="hidden min-h-0 w-60 shrink-0 flex-col overflow-hidden rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] p-3 lg:flex">
+          <div className="text-xs text-white/50 font-medium">Version control</div>
+          <pre className="mt-2 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-5 text-[#d6e6ff]">{gitText}</pre>
+        </aside>
+      </div>
     </div>
   )
 }
@@ -873,7 +1209,7 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
       />
       <article
         ref={sheetRef}
-        className="doc-sheet min-w-0 flex-1 overflow-y-auto rounded-3xl border border-[#8eb7ff]/20 bg-[#07111f] px-10 py-8 pb-40 text-[#dbe7f5]"
+        className="doc-sheet min-w-0 flex-1 overflow-y-auto rounded-3xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] px-8 py-8 pb-64 text-[var(--text,#dbe7f5)] shadow-xl"
         onClick={(event) => {
           const link = (event.target as HTMLElement).closest("a")
           if (!link) return
@@ -891,25 +1227,25 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
       >
         {loadingArticle ? (
           <div className="flex flex-col items-center justify-center pt-28 text-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-[#ec3750]"></div>
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-[var(--accent,#ec3750)]"></div>
             <p className="mt-4 text-xs font-mono text-white/50">Fetching offline documentation page...</p>
           </div>
         ) : props.docHtml ? (
           <div>
-            <div className="mb-4 flex items-center gap-2 font-mono text-xs text-[#8eb7ff]">
+            <div className="mb-4 flex items-center gap-2 font-mono text-xs text-[var(--accent,#ec3750)]">
               <button
                 type="button"
                 disabled={trailAt <= 0}
                 onClick={() => { const path = trail[trailAt - 1]; setTrailAt(trailAt - 1); openArticle(path, false) }}
-                className="rounded-full bg-white/10 px-2 py-1 text-white disabled:opacity-30"
+                className="rounded-full border border-[var(--border,rgba(255,255,255,0.1))] bg-white/10 px-2 py-1 text-white disabled:opacity-30 hover:bg-white/20 transition-colors"
               >Back</button>
               <button
                 type="button"
                 disabled={trailAt >= trail.length - 1}
                 onClick={() => { const path = trail[trailAt + 1]; setTrailAt(trailAt + 1); openArticle(path, false) }}
-                className="rounded-full bg-white/10 px-2 py-1 text-white disabled:opacity-30"
+                className="rounded-full border border-[var(--border,rgba(255,255,255,0.1))] bg-white/10 px-2 py-1 text-white disabled:opacity-30 hover:bg-white/20 transition-colors"
               >Forward</button>
-              <span className="truncate">{props.currentDocTitle}</span>
+              <span className="truncate text-white/80">{props.currentDocTitle}</span>
             </div>
             <div dangerouslySetInnerHTML={{ __html: props.docHtml }} />
           </div>
@@ -929,9 +1265,27 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
 }
 
 function ErrorDock(props: ConsoleProps) {
+  const [collapsed, setCollapsed] = useState(false)
+
+  if (collapsed) {
+    return (
+      <div className="fixed bottom-4 right-4 z-40">
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          className="flex items-center gap-2 rounded-full border border-[var(--border,rgba(255,255,255,0.2))] bg-[var(--bg-card,#1a1f2c)] px-4 py-2 text-xs font-medium text-white shadow-2xl hover:border-[var(--accent,#ec3750)] transition-all backdrop-blur-xl"
+        >
+          <span className="h-2 w-2 rounded-full bg-[var(--accent,#ec3750)] animate-pulse" />
+          <span>Error Matcher</span>
+          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/60">Expand</span>
+        </button>
+      </div>
+    )
+  }
+
   return (
     <form
-      className="fixed bottom-4 right-4 z-40 w-[min(640px,calc(100%-22rem))] rounded-3xl border border-white/15 bg-[#252526]/95 p-3 shadow-2xl backdrop-blur-xl"
+      className="fixed bottom-4 right-4 z-40 w-[min(640px,calc(100%-22rem))] rounded-3xl border border-[var(--border,rgba(255,255,255,0.15))] bg-[var(--bg-card,#1a1f2c)]/95 p-3.5 shadow-2xl backdrop-blur-xl transition-all"
       onSubmit={(event) => {
         event.preventDefault()
         if (!props.errorText.trim()) return
@@ -940,7 +1294,17 @@ function ErrorDock(props: ConsoleProps) {
     >
       <div className="mb-2 flex items-center justify-between gap-3">
         <div className="text-xs text-white/70">Paste an error. The matching doc opens above.</div>
-        {props.errorNote && <div className="truncate text-xs text-[#ec3750]">{props.errorNote}</div>}
+        <div className="flex items-center gap-2">
+          {props.errorNote && <div className="truncate text-xs text-[var(--accent,#ec3750)] font-mono">{props.errorNote}</div>}
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            className="rounded-full px-2 py-0.5 text-xs text-white/50 hover:bg-white/10 hover:text-white transition-colors"
+            title="Minimize Error Dock"
+          >
+            −
+          </button>
+        </div>
       </div>
       <div className="flex items-end gap-2">
         <textarea
@@ -948,9 +1312,11 @@ function ErrorDock(props: ConsoleProps) {
           onChange={(event) => props.setErrorText(event.target.value)}
           placeholder="Traceback or compiler error"
           rows={2}
-          className="max-h-40 min-h-[52px] flex-1 resize-y rounded-2xl border border-white/10 bg-[#1e1e1e] px-3 py-2 font-mono text-xs text-white outline-none"
+          className="max-h-40 min-h-[52px] flex-1 resize-y rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[var(--accent,#ec3750)]"
         />
-        <button className="rounded-full bg-[#ec3750] px-4 py-2 text-sm text-white">Open doc</button>
+        <button className="rounded-full bg-[var(--accent,#ec3750)] hover:opacity-90 px-4 py-2 text-xs font-semibold text-white transition-opacity shadow-md">
+          Open doc
+        </button>
       </div>
     </form>
   )

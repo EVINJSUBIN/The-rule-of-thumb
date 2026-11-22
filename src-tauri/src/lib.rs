@@ -208,6 +208,34 @@ fn app_start_drag(window: tauri::Window) -> Result<(), String> {
     window.start_dragging().map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn hackclub_get_config() -> Result<String, String> {
+    call_sidecar("hackclub_get_config", None, None)
+}
+
+#[tauri::command]
+fn hackclub_connect(username: Option<String>, slack_id: Option<String>, api_key: Option<String>) -> Result<String, String> {
+    sidecar_json("hackclub_connect", serde_json::json!({
+        "username": username.unwrap_or_default(),
+        "slack_id": slack_id.unwrap_or_default(),
+        "api_key": api_key.unwrap_or_default()
+    }))
+}
+
+#[tauri::command]
+fn cloud_theme_get() -> Result<String, String> {
+    call_sidecar("cloud_theme_get", None, None)
+}
+
+#[tauri::command]
+fn cloud_theme_set(theme_id: String, name: String, theme_data: serde_json::Value) -> Result<String, String> {
+    sidecar_json("cloud_theme_set", serde_json::json!({
+        "theme_id": theme_id,
+        "name": name,
+        "theme_data": theme_data
+    }))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -238,7 +266,11 @@ pub fn run() {
             app_minimize,
             app_toggle_maximize,
             app_close,
-            app_start_drag
+            app_start_drag,
+            hackclub_get_config,
+            hackclub_connect,
+            cloud_theme_get,
+            cloud_theme_set
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

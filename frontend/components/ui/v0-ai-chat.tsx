@@ -118,21 +118,21 @@ function MessageBody({ text }: { text: string }) {
         <div className="space-y-3">
             {splitBlocks(text).map((block, index) =>
                 block.type === "code" ? (
-                    <div key={index} className="overflow-hidden rounded-xl border border-white/10 bg-[#1e1e1e]">
-                        <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-white/50">
-                            <span>{block.lang}</span>
+                    <div key={index} className="overflow-hidden rounded-xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)]">
+                        <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-white/50 border-b border-[var(--border,rgba(255,255,255,0.06))]">
+                            <span className="font-mono">{block.lang}</span>
                             <button
                                 type="button"
-                                className="rounded-full px-2 py-0.5 hover:bg-white/10 hover:text-white"
+                                className="rounded-full px-2 py-0.5 hover:bg-white/10 hover:text-white transition-colors"
                                 onClick={() => { void navigator.clipboard.writeText(block.body) }}
                             >
                                 Copy
                             </button>
                         </div>
-                        <pre className="overflow-x-auto px-3 pb-3 text-[13px] leading-6 text-[#d4d4d4]"><code>{block.body}</code></pre>
+                        <pre className="overflow-x-auto p-3 text-[13px] leading-6 font-mono text-[var(--text-bright,#ffffff)]"><code>{block.body}</code></pre>
                     </div>
                 ) : (
-                    <p key={index} className="whitespace-pre-wrap text-[15px] leading-7 text-[#e6e6e6]">{block.body.trim()}</p>
+                    <p key={index} className="whitespace-pre-wrap text-[15px] leading-7 text-[var(--text,#d4d4d8)]">{block.body.trim()}</p>
                 )
             )}
         </div>
@@ -238,7 +238,7 @@ export function VercelV0Chat({
                     {messages.map((message, index) => (
                         message.role === "you" ? (
                             <div key={index} className="flex justify-end">
-                                <div className="max-w-[80%] rounded-2xl bg-white/10 px-4 py-2.5 text-[15px] leading-7 text-white">
+                                <div className="max-w-[80%] rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-card,#1a1f2c)] px-4 py-2.5 text-[15px] leading-7 text-[var(--text-bright,#ffffff)] shadow-md">
                                     {message.images?.map((src) => (
                                         <img key={src.slice(0, 32)} src={src} alt="" className="mb-2 max-h-40 rounded-xl" />
                                     ))}
@@ -247,18 +247,18 @@ export function VercelV0Chat({
                             </div>
                         ) : (
                             <div key={index} className="text-left">
-                                <div className="mb-2 text-[11px] text-white/40">Mentor</div>
+                                <div className="mb-2 text-[11px] font-mono text-[var(--text-muted,#71717a)]">Mentor</div>
                                 <MessageBody text={message.text} />
                             </div>
                         )
                     ))}
                 </div>
             </div>
-            <div className={cn("mx-auto w-full", screen ? "max-w-3xl px-6 pb-5" : "px-3 pb-3")}>
+            <div className={cn("mx-auto w-full", screen ? "max-w-3xl px-6 pb-4 pt-1" : "px-3 pb-3 pt-1")}>
                 <div
                     role="separator"
                     aria-label="Resize the composer"
-                    className="mx-auto mb-2 h-1.5 w-16 cursor-ns-resize rounded-full bg-white/20 hover:bg-white/40 transition-colors"
+                    className="mx-auto mb-2.5 h-1 w-12 cursor-ns-resize rounded-full bg-white/20 hover:bg-[var(--accent,#ec3750)] transition-colors"
                     onMouseDown={(event) => {
                         event.preventDefault()
                         const startY = event.clientY
@@ -277,10 +277,16 @@ export function VercelV0Chat({
                     }}
                 />
                 {variant === "screen" && (
-                    <div className="mb-2 flex gap-2 overflow-x-auto">
-                        <button type="button" onClick={() => { setMessages([]); setValue("") }} className="rounded-full bg-[#8eb7ff] px-3 py-1 text-[11px] text-black">New chat</button>
+                    <div className="mb-2.5 flex items-center gap-1.5 overflow-x-auto">
+                        <button
+                            type="button"
+                            onClick={() => { setMessages([]); setValue("") }}
+                            className="rounded-full bg-[var(--accent,#ec3750)] hover:opacity-90 px-3 py-1 text-[11px] font-medium text-white transition-opacity shadow-sm"
+                        >
+                            New chat
+                        </button>
                         {chats.map((title, index) => (
-                            <span key={`${title}-${index}`} className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/70">{title}</span>
+                            <span key={`${title}-${index}`} className="rounded-full border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] px-2.5 py-1 text-[11px] text-[var(--text,#d4d4d8)]">{title}</span>
                         ))}
                     </div>
                 )}
@@ -290,17 +296,17 @@ export function VercelV0Chat({
                     </div>
                 )}
                 {onNavigate && (
-                    <div className="mb-2 flex gap-2">
-                        <button type="button" onClick={() => onNavigate("docs")} className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80 hover:bg-white/20 transition-colors">Docs</button>
-                        <button type="button" onClick={() => onNavigate("files")} className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80 hover:bg-white/20 transition-colors">Workspace</button>
-                        <button type="button" onClick={() => onNavigate("errors")} className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/80 hover:bg-white/20 transition-colors">Errors</button>
+                    <div className="mb-2.5 flex items-center gap-1.5">
+                        <button type="button" onClick={() => onNavigate("docs")} className="rounded-full border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] hover:border-[var(--accent,#ec3750)] px-3 py-1 text-[11px] text-[var(--text,#d4d4d8)] transition-colors">Docs</button>
+                        <button type="button" onClick={() => onNavigate("files")} className="rounded-full border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] hover:border-[var(--accent,#ec3750)] px-3 py-1 text-[11px] text-[var(--text,#d4d4d8)] transition-colors">Workspace</button>
+                        <button type="button" onClick={() => onNavigate("errors")} className="rounded-full border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] hover:border-[var(--accent,#ec3750)] px-3 py-1 text-[11px] text-[var(--text,#d4d4d8)] transition-colors">Errors</button>
                     </div>
                 )}
                 <form
-                    className="flex items-end gap-2 rounded-3xl border border-white/15 bg-white/10 p-2 shadow-lg backdrop-blur-xl"
+                    className="flex items-end gap-2 rounded-2xl border border-[var(--border,rgba(255,255,255,0.15))] bg-[var(--bg-card,#1a1f2c)] p-2 shadow-xl backdrop-blur-xl transition-all focus-within:border-[var(--accent,#ec3750)]"
                     onSubmit={(event) => { event.preventDefault(); send() }}
                 >
-                    <label className="mb-1 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/60 hover:bg-white/10 transition-colors">
+                    <label className="mb-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/60 hover:bg-white/10 transition-colors">
                         <Paperclip className="h-4 w-4" />
                         <input
                             type="file"
@@ -327,7 +333,7 @@ export function VercelV0Chat({
                         placeholder={projectName ? `Ask about ${projectName}` : `Ask about ${hint}`}
                         rows={1}
                         className={cn(
-                            "max-h-[280px] flex-1 resize-none rounded-2xl border-0 bg-transparent px-3 py-2.5 text-[15px] leading-6 text-white",
+                            "max-h-[280px] flex-1 resize-none rounded-xl border-0 bg-transparent px-3 py-2 text-[14px] leading-6 text-white",
                             "focus-visible:ring-0 focus-visible:ring-offset-0",
                             "placeholder:text-white/35"
                         )}
@@ -335,7 +341,7 @@ export function VercelV0Chat({
                     <button
                         type="submit"
                         aria-label="Send"
-                        className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ec3750] text-white"
+                        className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent,#ec3750)] hover:opacity-90 text-white transition-opacity shadow-md"
                     >
                         <ArrowUpIcon className="h-4 w-4" />
                     </button>
