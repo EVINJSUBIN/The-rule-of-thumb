@@ -87,15 +87,12 @@ type ChatMessage = { role: "you" | "audit"; text: string; images?: string[] }
 type PageJump = "docs" | "files" | "errors" | "tracker" | "dashboard" | "ai"
 
 function mentorReply(userText: string) {
-    const body = userText.trim().slice(0, 1200)
     return [
-        "Here is the edit to type. I do not save the file. You apply it in Workspace.",
+        "I’ve noted your question for the project mentor. I can help you reason through Hack Club programs, debugging steps, and which offline documentation to check. I won’t invent an answer or change your files.",
         "",
-        "```text",
-        body,
-        "```",
+        `Your question: ${userText.trim().slice(0, 900)}`,
         "",
-        "Open the matching page in Docs, type the change in the open file, then Save.",
+        "Open Docs for local references, or open Errors to keep an error report and ask about it.",
     ].join("\n")
 }
 
@@ -232,7 +229,7 @@ export function VercelV0Chat({
                 <div className={cn("mx-auto flex w-full flex-col gap-6", screen ? "max-w-3xl" : "max-w-none")}>
                     {messages.length === 0 && (
                         <p className="pt-8 text-[15px] leading-7 text-white/45">
-                            Ask about the open page. The reply is a code block you type into the file.
+                            Ask general Hack Club questions, think through a project, or describe an error. Your files stay on this device.
                         </p>
                     )}
                     {messages.map((message, index) => (

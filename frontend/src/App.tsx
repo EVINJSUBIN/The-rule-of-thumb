@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from "react"
 import { callBackend } from "@/src/bridge"
-import { Console, type PageId } from "@/src/console"
+import { Console, type PageId, type ThemeId } from "@/src/console"
 import { ErrorBoundary } from "@/src/ErrorBoundary"
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<"dashboard" | "docs" | "files" | "ai" | "tracker" | "errors">("dashboard")
+  const [activeTab, setActiveTab] = useState<PageId>("dashboard")
+  const [theme, setTheme] = useState<ThemeId>(() => (localStorage.getItem("rot_theme") as ThemeId) || "hackclub")
   const [chatOpen, setChatOpen] = useState(false)
   
   // Dashboard stats
@@ -78,6 +79,40 @@ export default function App() {
     }, 8000)
     return () => window.clearInterval(pulse)
   }, [])
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme)
+    localStorage.setItem("rot_theme", theme)
+  }, [theme])
+
+  useEffect(() => {
+    let lastSent = 0
+    let file = ""
+    const send = async () => {
+      if (!file || Date.now() - lastSent < 30000) return
+      const key = localStorage.getItem("hackatime_api_key")?.trim()
+      if (!key) return
+      lastSent = Date.now()
+      const projectName = project?.name || "Hack Club project"
+      const language = file.split(".").pop() || "text"
+      try {
+        const response = await fetch("https://hackatime.hackclub.com/api/v1/users/current/heartbeats", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Basic ${btoa(key)}` },
+          body: JSON.stringify({ entity: file, type: "file", time: Date.now() / 1000, language, project: projectName, is_write: false, category: "coding" }),
+        })
+        if (!response.ok) console.warn("Hackatime heartbeat failed:", response.status)
+      } catch (error) { console.warn("Hackatime heartbeat failed:", error) }
+    }
+    const onEdit = (event: Event) => { file = String((event as CustomEvent<string>).detail || ""); void send() }
+    const onSave = () => { void send() }
+    window.addEventListener("hackatime-editor-activity", onEdit)
+    window.addEventListener("hackatime-file-saved", onSave)
+    return () => {
+      window.removeEventListener("hackatime-editor-activity", onEdit)
+      window.removeEventListener("hackatime-file-saved", onSave)
+    }
+  }, [project])
 
   useEffect(() => {
     const onTasks = () => {
@@ -277,6 +312,7 @@ export default function App() {
     if (!currentFile) return
     const res = await callBackend("write_file", { file_path: currentFile, content: fileContent })
     setFileNote(res && !res.error ? "Saved to disk" : "Save failed")
+    if (res && !res.error) window.dispatchEvent(new Event("hackatime-file-saved"))
   }
 
   const stopAndRecord = async () => {
@@ -386,6 +422,8 @@ export default function App() {
         project={project}
         chooseProject={chooseProject}
         createProject={createProject}
+        theme={theme}
+        setTheme={setTheme}
       />
     </ErrorBoundary>
   )

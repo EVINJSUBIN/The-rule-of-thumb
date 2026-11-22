@@ -21,6 +21,10 @@ import {
   Flame,
   Cloud,
   ExternalLink,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
 } from "lucide-react"
 
 export type ThemeId = "hackclub" | "midnight" | "terminal" | "amber"
@@ -32,18 +36,14 @@ export const THEMES: { id: ThemeId; name: string; icon: string; accent: string }
   { id: "amber", name: "Amber", icon: "🟡", accent: "#f59e0b" },
 ]
 
-export type PageId = "dashboard" | "docs" | "files" | "ai" | "tracker" | "errors"
+export type PageId = "dashboard" | "docs" | "files" | "ai" | "tracker" | "errors" | "settings"
 
 const NAV: { group: string; items: { id: PageId; label: string; icon: typeof Timer }[] }[] = [
   {
     group: "App",
     items: [
       { id: "dashboard", label: "Overview", icon: LayoutDashboard },
-      { id: "docs", label: "Docs", icon: BookOpen },
-      { id: "ai", label: "Mentor", icon: Sparkles },
-      { id: "files", label: "Workspace", icon: FolderTree },
-      { id: "tracker", label: "Time", icon: Timer },
-      { id: "errors", label: "Errors", icon: Bug },
+      { id: "settings", label: "Settings", icon: Settings },
     ],
   },
 ]
@@ -55,6 +55,7 @@ const COPY: Record<PageId, { title: string; detail: string }> = {
   docs: { title: "Docs", detail: "Installed DevDocs packages. Search stays on this machine." },
   errors: { title: "Errors", detail: "A paste is stored immediately. The doc link waits on your matcher." },
   ai: { title: "Mentor", detail: "Questions become tasks. The reply never includes the code." },
+  settings: { title: "Settings", detail: "Profile, Hackatime tracking, and appearance." },
 }
 
 type ConsoleProps = {
@@ -110,6 +111,8 @@ type ConsoleProps = {
   project: any
   chooseProject: (project: any) => void
   createProject: (name: string, tags: string) => Promise<any>
+  theme: ThemeId
+  setTheme: (theme: ThemeId) => void
 }
 
 function NavButton({
@@ -165,7 +168,8 @@ export function Console(props: ConsoleProps) {
         ? "Your logic says help is inside one third."
         : "Your logic says the cap is used up."
 
-  const [theme, setTheme] = useState<ThemeId>(() => (localStorage.getItem("rot_theme") as ThemeId) || "hackclub")
+  const theme = props.theme
+  const setTheme = props.setTheme
   const [hackclubModal, setHackclubModal] = useState(false)
   const [hackclubConfig, setHackclubConfig] = useState<{
     connected: boolean
@@ -258,9 +262,7 @@ export function Console(props: ConsoleProps) {
           className="flex h-9 shrink-0 select-none items-center justify-between border-b border-white/10 px-3 text-[11px] text-white/50 backdrop-blur-md"
         >
           <div data-tauri-drag-region className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse"></span>
-            <span data-tauri-drag-region className="font-semibold text-white/90">The Rule of Thumb</span>
-            <span className="rounded-full bg-[var(--badge-bg)] border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--badge-text)] font-medium">Hack Club</span>
+            <span data-tauri-drag-region className="font-semibold text-white/90">Hack Club Coding Desk</span>
           </div>
 
           <div data-tauri-drag-region className="flex items-center gap-2">
@@ -269,68 +271,17 @@ export function Console(props: ConsoleProps) {
             </span>
             {props.sidecarLive ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#10b981]/15 px-2 py-0.5 text-[10px] text-[#34d399]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]"></span>
                 Sidecar Live
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
                 Sidecar Standby
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Hack Club Connect Badge / Trigger */}
-            {hackclubConfig.connected && hackclubConfig.username ? (
-              <button
-                type="button"
-                onClick={() => setHackclubModal(true)}
-                className="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-medium text-emerald-300 hover:bg-emerald-500/25 transition-colors"
-                title="Hack Club Connected (Click to view details)"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                <span>@{hackclubConfig.username}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setHackclubModal(true)}
-                className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--badge-bg)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--badge-text)] hover:opacity-90 transition-opacity"
-                title="Connect to Hack Club"
-              >
-                <Flame className="w-3 h-3 text-[var(--accent)]" />
-                <span>Connect Hack Club</span>
-              </button>
-            )}
-
-            {/* Cloud Theme Push/Load Trigger */}
-            <button
-              type="button"
-              onClick={() => setCloudThemeModal(true)}
-              className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/80 hover:bg-white/10 transition-colors"
-              title="Push or Import Cloud Theme without updating app"
-            >
-              <Cloud className="w-3 h-3 text-[var(--accent)]" />
-              <span>Theme</span>
-            </button>
-
-            {/* Built-in Theme Selector */}
-            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] text-white/80 hover:bg-white/10 transition-colors">
-              <Palette className="w-3 h-3 text-[var(--accent)]" />
-              <select
-                value={theme}
-                onChange={(e) => setTheme(e.target.value as ThemeId)}
-                className="bg-transparent text-[11px] text-white/80 outline-none cursor-pointer"
-                title="Change UI Theme"
-              >
-                {THEMES.map((t) => (
-                  <option key={t.id} value={t.id} className="bg-[#121214] text-white">
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <button type="button" onClick={() => onPage("settings")} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-white/80 hover:bg-white/10">Settings</button>
 
             <div className={`flex items-center gap-0.5 ${hasTauri ? "" : "invisible"}`}>
               <button
@@ -362,7 +313,11 @@ export function Console(props: ConsoleProps) {
         </div>
         <header className={`z-30 flex justify-center px-3 ${focus ? "hidden" : ""}`}>
           <nav className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/15 bg-white/10 px-1.5 py-1.5 shadow-lg backdrop-blur-xl">
-            {pages.map((item) => (
+            {(page === "dashboard" || page === "settings" ? pages : [
+              { id: "dashboard" as PageId, label: "Overview", icon: LayoutDashboard },
+              { id: "docs" as PageId, label: "Docs", icon: BookOpen },
+              { id: "files" as PageId, label: "Workspace", icon: FolderTree },
+            ]).map((item) => (
               <button
                 key={item.id}
                 onClick={() => onPage(item.id)}
@@ -373,12 +328,7 @@ export function Console(props: ConsoleProps) {
                 {item.label}{item.id === "ai" && openTasks ? ` ${openTasks}` : ""}
               </button>
             ))}
-            <button
-              onClick={() => setChatOpen(!chatOpen)}
-              className="rounded-full bg-white/15 px-3 py-1.5 text-xs text-white backdrop-blur"
-            >
-              {chatOpen && page !== "ai" ? "Close" : "Ask"}
-            </button>
+            {page === "files" && <button onClick={() => onPage("ai")} className="rounded-full bg-[var(--accent)] px-3 py-1.5 text-xs text-white">Mentor</button>}
           </nav>
         </header>
 
@@ -393,15 +343,14 @@ export function Console(props: ConsoleProps) {
           {page !== "ai" && (
             <div className={`min-h-0 min-w-0 flex-1 ${page === "docs" || page === "files" ? "overflow-hidden" : "overflow-y-auto"}`}>
               {page === "docs" && <Docs {...props} locked={focus} onLock={() => setLocked(true)} onAsk={() => setChatOpen(true)} />}
-              {page === "dashboard" && <Overview {...props} ruleNote={ruleNote} />}
+              {page === "dashboard" && <Overview {...props} ruleNote={ruleNote} onOpenProject={(item) => { props.chooseProject(item); onPage("files") }} />}
               {page === "tracker" && <Tracker {...props} autoSeconds={auto.seconds} codingNow={auto.coding} />}
-              {page === "files" && <Workspace {...props} />}
+              {page === "files" && <Workspace {...props} onMentor={() => onPage("ai")} onDocs={() => onPage("docs")} />}
               {page === "errors" && <Errors {...props} onAsk={() => { setChatOpen(true); onPage("ai") }} />}
+              {page === "settings" && <SettingsPage {...props} theme={theme} setTheme={setTheme} />}
             </div>
           )}
-          {page === "ai" && !props.project && (
-            <ProjectGate projects={props.projects} onCreate={props.createProject} onOpen={(item) => { props.chooseProject(item); onPage("ai") }} />
-          )}
+          {page === "ai" && !props.project && <div className="mx-auto flex flex-1 items-center text-sm text-white/50">Open a project workspace to use the mentor.</div>}
           {page === "ai" && props.project && (
             <div className="flex justify-center pt-1">
               <button onClick={() => setTasksOpen((open) => !open)} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-white/70">
@@ -416,7 +365,7 @@ export function Console(props: ConsoleProps) {
               </div>
             </div>
           )}
-          {!focus && (page === "docs" || page === "errors") && <ErrorDock {...props} />}
+          {!focus && page === "errors" && <ErrorDock {...props} />}
           <div className={page === "ai" && tasksOpen ? "hidden" : chatClass}>
             <VercelV0Chat
               hint={focus ? `${props.activeDocSlug || "docs"} in ${props.project?.name || "this project"}` : props.project?.name || hint}
@@ -428,7 +377,7 @@ export function Console(props: ConsoleProps) {
           </div>
         </div>
 
-        {/* Hack Club Account Connection Modal */}
+        {/* Legacy Hack Club identity settings */}
         {hackclubModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
             <div className="w-full max-w-md rounded-3xl border border-[var(--border,rgba(255,255,255,0.15))] bg-[var(--bg-card,#1a1f2c)] p-6 shadow-2xl text-[var(--text,#d4d4d8)] animate-in fade-in duration-200">
@@ -658,9 +607,9 @@ function ProjectGate({ projects, onCreate, onOpen }: { projects: any[]; onCreate
       }}>
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Project name" className="w-full rounded-full border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none" />
         <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="Languages, comma separated" className="w-full rounded-full border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none" />
-        <button className="rounded-full bg-[#ec3750] px-5 py-2.5 text-sm text-white">Create project</button>
+        <button className="rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm text-white">Create project</button>
       </form>
-      {note && <p className="mt-3 text-xs text-[#ec3750]">{note}</p>}
+      {note && <p className="mt-3 text-xs text-[var(--accent)]">{note}</p>}
       <div className="mt-8 space-y-2">
         {projects.map((item) => (
           <button key={item.id} onClick={() => onOpen(item)} className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm text-white">
@@ -673,7 +622,7 @@ function ProjectGate({ projects, onCreate, onOpen }: { projects: any[]; onCreate
   )
 }
 
-function Overview(props: ConsoleProps & { ruleNote: string }) {
+function Overview(props: ConsoleProps & { ruleNote: string; onOpenProject: (project: any) => void }) {
   const pct = Math.min(100, (props.stats.hours / 40) * 100)
   const [username, setUsername] = useState(() => localStorage.getItem("hackatime_user") || "")
   const [hack, setHack] = useState<any>(null)
@@ -710,19 +659,28 @@ function Overview(props: ConsoleProps & { ruleNote: string }) {
   const projects: HackSlice[] = Array.isArray(hack?.projects) ? hack.projects : []
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void loadHackatime(username) }}>
-        <input
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          placeholder="Hackatime username"
-          className="w-64 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm text-white outline-none"
-        />
-        <button className="rounded-full bg-[#ec3750] px-4 py-2 text-sm text-white">Load Hackatime</button>
+    <div className="mx-auto max-w-6xl space-y-6 pb-12">
+      <section className="rounded-3xl border border-white/10 bg-white/5 p-6 md:p-8">
+        <p className="text-sm text-[var(--accent)]">Hack Club · offline coding workspace</p>
+        <h1 className="mt-2 text-3xl font-semibold text-white">Your coding desk</h1>
+        <p className="mt-2 max-w-2xl text-sm text-white/60">Browse your projects, open offline developer documentation, and ask the mentor for help when you are online.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button onClick={() => props.onPage("files")} className="rounded-full bg-[var(--accent)] px-4 py-2 text-sm text-white">Open workspace</button>
+          <button onClick={() => props.onPage("docs")} className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm text-white">Browse offline docs</button>
+        </div>
+      </section>
+      <div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-white">Projects</h2><button onClick={() => props.onPage("files")} className="flex items-center gap-1 rounded-full border border-white/15 px-3 py-1.5 text-xs text-white"><Plus className="h-3.5 w-3.5"/>New project</button></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {props.projects.map((item) => <button key={item.id} onClick={() => props.onOpenProject(item)} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-left hover:border-[var(--accent)]"><div className="font-medium text-white">{item.name}</div><div className="mt-1 truncate text-xs text-white/45">{item.folder}</div><div className="mt-4 text-xs text-[var(--accent)]">Open project →</div></button>)}
+        {props.projects.length === 0 && <button onClick={() => props.onPage("files")} className="rounded-2xl border border-dashed border-white/20 p-4 text-left text-sm text-white/50">Create your first project</button>}
+      </div>
+      <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void loadHackatime(username) }}>
+        <input value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Hackatime username (configure API key in Settings to track)" className="min-w-64 flex-1 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm text-white outline-none" />
+        <button className="rounded-full bg-white/10 px-4 py-2 text-sm text-white">Refresh Hackatime</button>
       </form>
       {hackNote && <p className="text-xs text-white/50">{hackNote}</p>}
       <div className="grid gap-3 md:grid-cols-4">
-        <StatWidget label="Hackatime" value={seconds == null ? "—" : `${(seconds / 3600).toFixed(1)}h`} detail={hack?.human_readable_total || "Public total"} />
+        <StatWidget label="Hackatime coding time" value={seconds == null ? "—" : `${(seconds / 3600).toFixed(1)}h`} detail={hack?.human_readable_total || "Configure your API key in Settings to send coding heartbeats."} />
         <StatWidget label="Daily average" value={hack?.human_readable_daily_average || (hack?.daily_average ? `${Math.round(hack.daily_average / 60)}m` : "—")} detail="From the stats API" />
         <StatWidget label="Streak" value={hack?.streak != null ? String(hack.streak) : "—"} detail="Days, when Hackatime sends it" />
         <StatWidget label="This app" value={`${props.stats.hours.toFixed(2)}h`} detail={`${pct.toFixed(1)}% of 40h · ${props.storedKeys} keys`} />
@@ -737,6 +695,26 @@ function Overview(props: ConsoleProps & { ruleNote: string }) {
       </div>
     </div>
   )
+}
+
+function SettingsPage(props: ConsoleProps & { theme: ThemeId; setTheme: (theme: ThemeId) => void }) {
+  const [username, setUsername] = useState(() => localStorage.getItem("hackatime_user") || "")
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem("hackatime_api_key") || "")
+  const [profile, setProfile] = useState(() => localStorage.getItem("profile_name") || "")
+  const [message, setMessage] = useState("")
+  const save = () => {
+    localStorage.setItem("hackatime_user", username.trim())
+    localStorage.setItem("hackatime_api_key", apiKey.trim())
+    localStorage.setItem("profile_name", profile.trim())
+    setMessage("Settings saved on this device.")
+  }
+  return <div className="mx-auto max-w-3xl space-y-5 pb-10">
+    <div><h1 className="text-2xl font-semibold text-white">Settings</h1><p className="mt-1 text-sm text-white/50">Your profile, Hackatime connection, and appearance.</p></div>
+    <section className="space-y-3 rounded-3xl border border-white/10 bg-white/5 p-5"><h2 className="font-medium text-white">Profile</h2><label className="block text-xs text-white/55">Display name<input value={profile} onChange={e => setProfile(e.target.value)} placeholder="Your name" className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white" /></label><label className="block text-xs text-white/55">Hackatime username<input value={username} onChange={e => setUsername(e.target.value)} placeholder="Your Hackatime username" className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white" /></label></section>
+    <section className="space-y-3 rounded-3xl border border-white/10 bg-white/5 p-5"><h2 className="font-medium text-white">Hackatime time tracking</h2><p className="text-xs leading-relaxed text-white/55">A username can read public stats, but sending coding time requires your Hackatime API key. Heartbeats send file name, language, project, and activity time only. Your source code stays on this device.</p><label className="block text-xs text-white/55">API key<input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} autoComplete="new-password" placeholder="Paste your Hackatime API key" className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 font-mono text-sm text-white" /></label><a className="text-xs text-[var(--accent)] underline" href="https://hackatime.hackclub.com/" target="_blank" rel="noreferrer">Find your API key in Hackatime</a></section>
+    <section className="space-y-3 rounded-3xl border border-white/10 bg-white/5 p-5"><h2 className="font-medium text-white">Appearance</h2><select value={props.theme} onChange={e => props.setTheme(e.target.value as ThemeId)} className="rounded-xl border border-white/10 bg-[var(--bg-surface)] px-3 py-2 text-sm text-white">{THEMES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></section>
+    <button onClick={save} className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white">Save settings</button>{message && <span className="ml-3 text-xs text-white/60">{message}</span>}
+  </div>
 }
 
 function StatWidget({ label, value, detail }: { label: string; value: string; detail: string }) {
@@ -788,7 +766,7 @@ function useAutoCoding() {
       bucket += 1
       if (bucket >= 60) {
         bucket = 0
-        void callBackend("session_record", { durationSeconds: 60, projectName: "The Rule of Thumb" })
+        void callBackend("session_record", { durationSeconds: 60, projectName: "Hack Club project" })
       }
     }, 1000)
     return () => {
@@ -830,7 +808,7 @@ function Tracker(props: ConsoleProps & { autoSeconds: number; codingNow: boolean
   return (
     <div className="space-y-4">
       <div className="rounded-3xl border border-white/15 bg-white/10 p-6 backdrop-blur-xl">
-        <div className="text-xs text-white/60">Hack Club time</div>
+        <div className="text-xs text-white/60">Hackatime coding time</div>
         <div className="mt-2 font-mono text-5xl text-white">{props.formatTimer(props.autoSeconds)}</div>
         <p className="mt-2 text-sm text-white/70">
           {props.codingNow ? "Counting. You are typing." : "Waiting for typing. There is no start button."}
@@ -899,10 +877,11 @@ function fileFolder(path: string) {
   return parts.length > 1 ? parts[0] : "root"
 }
 
-function Workspace(props: ConsoleProps) {
+function Workspace(props: ConsoleProps & { onMentor: () => void; onDocs: () => void }) {
   const [gitText, setGitText] = useState("No project loaded.")
   const [draft, setDraft] = useState("")
-  const [sidebarWidth, setSidebarWidth] = useState(250)
+  const [sidebarWidth, setSidebarWidth] = useState(220)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
 
   useEffect(() => {
     if (!props.project?.folder) {
@@ -921,9 +900,14 @@ function Workspace(props: ConsoleProps) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
         <span className="text-xs text-white/50">{props.project ? props.project.name : "No project"}</span>
+        <button onClick={props.onDocs} className="rounded-full border border-white/10 px-3 py-1 text-xs text-white">Docs</button>
+        <button onClick={() => props.onPage("dashboard")} className="rounded-full border border-white/10 px-3 py-1 text-xs text-white">Overview</button>
+        <button onClick={props.onMentor} disabled={!props.project} className="rounded-full bg-[var(--accent)] px-3 py-1 text-xs text-white disabled:opacity-40">Mentor</button>
+        <button onClick={() => setSidebarOpen(v => !v)} className="ml-auto rounded-full border border-white/10 px-3 py-1 text-xs text-white">{sidebarOpen ? "Hide files" : "Show files"}</button>
+        {props.timerRunning && <span className="font-mono text-xs text-white">{props.formatTimer(props.timerSeconds)}</span>}
         {props.projects.map((item) => (
           <button
             key={item.id}
@@ -951,6 +935,7 @@ function Workspace(props: ConsoleProps) {
       </div>
 
       <div className="flex min-h-0 flex-1 gap-1.5">
+        {sidebarOpen && <>
         <aside
           style={{ width: sidebarWidth }}
           className="flex shrink-0 min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] backdrop-blur-xl"
@@ -983,6 +968,7 @@ function Workspace(props: ConsoleProps) {
             ))}
           </div>
         </aside>
+        </>}
 
         <div
           role="separator"
@@ -1041,6 +1027,7 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
   const [width, setWidth] = useState(300)
   const [trail, setTrail] = useState<string[]>([])
   const [trailAt, setTrailAt] = useState(-1)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const sheetRef = useRef<HTMLElement | null>(null)
   const projectSlugs: string[] = props.project?.slugs || []
   const languages = [...new Set([...projectSlugs, ...props.installedDocs, ...DOC_LANGUAGES])]
@@ -1101,17 +1088,14 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
   }
 
   return (
-    <div className="flex h-full min-h-0 gap-3">
-      <aside style={{ width }} className="flex shrink-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/5 text-[#f6e9ed] backdrop-blur-xl">
+    <div className="flex h-full min-h-0 gap-2">
+      {sidebarOpen && <aside style={{ width }} className="flex shrink-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 text-[#f6e9ed] backdrop-blur-xl">
         <div className="border-b border-white/10 px-3 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="text-sm font-semibold text-white">Docs</div>
             <div className="flex gap-1">
               {!props.locked && (
                 <button onClick={props.onLock} className="rounded-full bg-[#8eb7ff] px-3 py-1 text-[11px] text-black">Lock in</button>
-              )}
-              {!props.locked && (
-                <button onClick={props.onAsk} className="rounded-full border border-white/20 bg-white/15 px-3 py-1 text-[11px] text-white backdrop-blur">Ask</button>
               )}
             </div>
           </div>
@@ -1138,7 +1122,7 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
                   {isDownloading && <span className="animate-spin text-[10px]">⏳</span>}
                   <span>{slug}</span>
                   {!isInstalled && !isDownloading && <span className="text-[10px] text-white/50">↓</span>}
-                  {isInstalled && !isDownloading && <span className="text-[9px] text-[#10b981]">●</span>}
+                  {isInstalled && !isDownloading && <span className="text-[9px] text-[#10b981]">Installed</span>}
                 </button>
               )
             })}
@@ -1189,8 +1173,8 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
           {note && <p className="text-[11px] text-[#9ec5ff]">{note}</p>}
           {!note && <p className="text-[11px] text-white/40">A language with ↓ downloads, then opens.</p>}
         </div>
-      </aside>
-      <div
+      </aside>}
+      {sidebarOpen && <div
         role="separator"
         aria-orientation="vertical"
         className="w-1.5 shrink-0 cursor-col-resize rounded-full bg-white/10 hover:bg-[#ec3750]"
@@ -1206,10 +1190,10 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
           window.addEventListener("mousemove", move)
           window.addEventListener("mouseup", up)
         }}
-      />
+      />}
       <article
         ref={sheetRef}
-        className="doc-sheet min-w-0 flex-1 overflow-y-auto rounded-3xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] px-8 py-8 pb-64 text-[var(--text,#dbe7f5)] shadow-xl"
+        className="doc-sheet min-w-0 flex-1 overflow-y-auto rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] px-6 py-6 pb-40 text-[var(--text,#dbe7f5)] shadow-xl"
         onClick={(event) => {
           const link = (event.target as HTMLElement).closest("a")
           if (!link) return
@@ -1233,30 +1217,33 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
         ) : props.docHtml ? (
           <div>
             <div className="mb-4 flex items-center gap-2 font-mono text-xs text-[var(--accent,#ec3750)]">
+              <button onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-full border border-white/10 px-2 py-1 text-white">{sidebarOpen ? "Hide library" : "Show library"}</button>
               <button
                 type="button"
                 disabled={trailAt <= 0}
                 onClick={() => { const path = trail[trailAt - 1]; setTrailAt(trailAt - 1); openArticle(path, false) }}
                 className="rounded-full border border-[var(--border,rgba(255,255,255,0.1))] bg-white/10 px-2 py-1 text-white disabled:opacity-30 hover:bg-white/20 transition-colors"
-              >Back</button>
+              >‹ Back</button>
               <button
                 type="button"
                 disabled={trailAt >= trail.length - 1}
                 onClick={() => { const path = trail[trailAt + 1]; setTrailAt(trailAt + 1); openArticle(path, false) }}
                 className="rounded-full border border-[var(--border,rgba(255,255,255,0.1))] bg-white/10 px-2 py-1 text-white disabled:opacity-30 hover:bg-white/20 transition-colors"
-              >Forward</button>
+              >Forward ›</button>
               <span className="truncate text-white/80">{props.currentDocTitle}</span>
             </div>
             <div dangerouslySetInnerHTML={{ __html: props.docHtml }} />
           </div>
         ) : (
-          <div className="mx-auto max-w-lg pt-16">
-            <h1 className="text-3xl font-semibold text-white">Read the docs. Ask beside them.</h1>
+          <div className="mx-auto max-w-2xl pt-12">
+            <div className="mb-5 flex items-center gap-2"><button onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-white">{sidebarOpen ? "Hide library" : "Show library"}</button><span className="text-xs text-white/40">OFFLINE DOCS</span></div>
+            <h1 className="text-4xl font-semibold text-white">Your docs, ready offline.</h1>
             <p className="mt-3 text-sm leading-relaxed text-[#9eb6d4]">
               {props.locked
-                ? "Pick a language. Search, open a page, and ask the mentor on the right about this project."
-                : "Pick a language. Lock in when you want only this reader and the mentor."}
+                ? "Choose an installed library or search its index. Your documentation stays available without an internet connection."
+                : "Choose a library to browse its local documentation. Hide the library list when you want the page to fill your screen."}
             </p>
+            <div className="mt-7 grid gap-3 sm:grid-cols-2">{languages.slice(0, 4).map(slug => <button key={slug} onClick={() => { void addLanguage(slug) }} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-left"><div className="font-medium text-white">{slug}</div><div className="mt-1 text-xs text-white/45">{props.installedDocs.includes(slug) ? "Open offline docs" : "Download documentation"}</div></button>)}</div>
           </div>
         )}
       </article>
@@ -1333,11 +1320,8 @@ function Errors(props: ConsoleProps & { onAsk: () => void }) {
           <article key={item.id} className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur">
             <div className="font-mono text-[11px] text-white/40">{item.timestamp}</div>
             <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-xs leading-5 text-[#e6e6e6]">{item.raw_text}</pre>
-            <p className="mt-2 text-xs text-white/50">
-              {item.match?.result?.title
-                ? `${item.match.result.title} · ${item.match.result.slug}`
-                : item.match?.result?.reason || "No page matched."}
-            </p>
+            <p className="mt-2 text-xs text-white/50">{item.analysis || item.match?.result?.title || item.match?.result?.reason || "AI analysis is not available for this error yet."}</p>
+            <button onClick={() => { props.setErrorText(item.raw_text || ""); props.onAsk() }} className="mt-3 rounded-full border border-white/15 px-3 py-1 text-xs text-white/80">Ask mentor about this error</button>
           </article>
         ))}
       </section>
