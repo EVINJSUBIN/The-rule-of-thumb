@@ -17,22 +17,24 @@ The product wiki is in [`docs/wiki/Home.md`](docs/wiki/Home.md). The declaration
 
 ## Stack
 
-- Desktop shell: Tauri 2 and Rust (`src-tauri`)
-- UI: Vite, React 18, TypeScript, Tailwind (`frontend`)
+- Desktop shell: Tauri 2 and Rust (`src-tauri`) with custom frameless window management (drag, snap, minimize, maximize, close)
+- UI: Vite, React 18, TypeScript, Tailwind (`frontend`) with dynamic theme engine (Hack Club, Midnight, Terminal, Amber) and crash resilience (`ErrorBoundary`)
 - Engine: Python sidecar over stdin, no HTTP server (`backend/sidecar.py`)
 - Storage: SQLite at `data/ruleofthumb.db`
 
 ## Run it
 
-```bash
-# desktop shell
-cd src-tauri
-cargo tauri dev
+From the repository root:
 
-# UI only, sidecar included by the Vite dev server
-cd frontend
-npm install
-npm run dev
+```bash
+# Launch desktop app (Tauri v2 + React)
+npm run desktop
+
+# Run the full automated verification test suite
+python run_tests.py
+
+# Run UI standalone with mock/sidecar Vite server
+npm --prefix frontend run dev
 ```
 
 Check one command by hand:
