@@ -2,12 +2,73 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --bg: #09090b;
-  --bg-surface: #121212;
-  --bg-card: #171717;
-  --border: #262626;
+:root,
+[data-theme="hackclub"] {
+  --theme-name: "Hack Club";
+  --bg: #0d0f14;
+  --bg-surface: #141822;
+  --bg-card: #1a1f2c;
+  --border: rgba(236, 55, 80, 0.2);
+  --accent: #ec3750;
+  --accent-hover: #ff4760;
+  --accent-glow: rgba(236, 55, 80, 0.3);
+  --bg-gradient: radial-gradient(circle at 50% 0%, #3d0c18 0%, #10131a 50%, #08090d 100%);
+  --badge-bg: rgba(236, 55, 80, 0.15);
+  --badge-text: #ff8597;
+  --text: #d4d4d8;
+  --text-bright: #ffffff;
+  --text-muted: #71717a;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+}
+
+[data-theme="midnight"] {
+  --theme-name: "Midnight";
+  --bg: #05070d;
+  --bg-surface: #0a1122;
+  --bg-card: #0e1830;
+  --border: rgba(59, 130, 246, 0.2);
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-glow: rgba(59, 130, 246, 0.3);
+  --bg-gradient: radial-gradient(circle at 50% 0%, #16325c 0%, #05070d 46%, #020306 100%);
+  --badge-bg: rgba(59, 130, 246, 0.15);
+  --badge-text: #93c5fd;
+  --text: #d4d4d8;
+  --text-bright: #ffffff;
+  --text-muted: #71717a;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+}
+
+[data-theme="terminal"] {
+  --theme-name: "Terminal";
+  --bg: #060907;
+  --bg-surface: #0b140f;
+  --bg-card: #0f1c15;
+  --border: rgba(16, 185, 129, 0.2);
   --accent: #10b981;
+  --accent-hover: #34d399;
+  --accent-glow: rgba(16, 185, 129, 0.3);
+  --bg-gradient: radial-gradient(circle at 50% 0%, #0d3824 0%, #060907 50%, #020403 100%);
+  --badge-bg: rgba(16, 185, 129, 0.15);
+  --badge-text: #6ee7b7;
+  --text: #d4d4d8;
+  --text-bright: #ffffff;
+  --text-muted: #71717a;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+}
+
+[data-theme="amber"] {
+  --theme-name: "Amber Retro";
+  --bg: #0c0905;
+  --bg-surface: #17120a;
+  --bg-card: #20190d;
+  --border: rgba(245, 158, 11, 0.2);
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --accent-glow: rgba(245, 158, 11, 0.3);
+  --bg-gradient: radial-gradient(circle at 50% 0%, #422405 0%, #0c0905 50%, #050402 100%);
+  --badge-bg: rgba(245, 158, 11, 0.15);
+  --badge-text: #fcd34d;
   --text: #d4d4d8;
   --text-bright: #ffffff;
   --text-muted: #71717a;
@@ -16,8 +77,9 @@
 
 body {
   margin: 0;
-  background-color: #1e1e1e;
-  color: #d4d4d8;
+  background: var(--bg-gradient);
+  background-attachment: fixed;
+  color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Geist", "Inter", "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;

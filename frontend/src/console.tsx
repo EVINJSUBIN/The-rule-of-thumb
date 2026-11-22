@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import Editor from "@monaco-editor/react"
 import { VercelV0Chat } from "@/components/ui/v0-ai-chat"
-import { callBackend, hasTauri } from "@/src/bridge"
+import { callBackend, hasTauri, windowMinimize, windowToggleMaximize, windowClose, windowStartDrag } from "@/src/bridge"
 import {
   LayoutDashboard,
   BookOpen,
@@ -15,7 +15,19 @@ import {
   FileCode,
   Bug,
   MessageSquare,
+  Palette,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react"
+
+export type ThemeId = "hackclub" | "midnight" | "terminal" | "amber"
+
+export const THEMES: { id: ThemeId; name: string; icon: string; accent: string }[] = [
+  { id: "hackclub", name: "Hack Club", icon: "🔴", accent: "#ec3750" },
+  { id: "midnight", name: "Midnight", icon: "🔵", accent: "#3b82f6" },
+  { id: "terminal", name: "Terminal", icon: "🟢", accent: "#10b981" },
+  { id: "amber", name: "Amber", icon: "🟡", accent: "#f59e0b" },
+]
 
 export type PageId = "dashboard" | "docs" | "files" | "ai" | "tracker" | "errors"
 
@@ -85,7 +97,7 @@ type ConsoleProps = {
   refreshFiles: () => void
   handleDownloadDoc: () => void
   handleSearchDocs: (query: string, typeName?: string, slug?: string) => void
-  handleOpenDocArticle: (path: string) => void
+  handleOpenDocArticle: (path: string, slug?: string) => void
   handleOpenFile: (filename: string) => void
   handleSaveFile: () => void
   stopAndRecord: () => void
@@ -150,6 +162,13 @@ export function Console(props: ConsoleProps) {
         ? "Your logic says help is inside one third."
         : "Your logic says the cap is used up."
 
+  const [theme, setTheme] = useState<ThemeId>(() => (localStorage.getItem("rot_theme") as ThemeId) || "hackclub")
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme)
+    localStorage.setItem("rot_theme", theme)
+  }, [theme])
+
   const auto = useAutoCoding()
   const pages = NAV.flatMap((group) => group.items)
   const toggleFull = async () => {
@@ -163,15 +182,91 @@ export function Console(props: ConsoleProps) {
   }
 
   return (
-    <div className="relative h-screen overflow-hidden bg-[#05070d] text-[#d4d4d4] bg-[radial-gradient(circle_at_top,#16325c_0%,#05070d_46%)]">
+    <div
+      className="relative h-screen overflow-hidden text-[#d4d4d4] transition-colors duration-300"
+      style={{ background: "var(--bg-gradient)" }}
+    >
       <div className="relative flex h-full flex-col">
-        <div data-tauri-drag-region className="flex h-9 shrink-0 items-center justify-between px-3 text-[11px] text-white/50">
-          <span data-tauri-drag-region>The Rule of Thumb · Hack Club</span>
-          <span data-tauri-drag-region className="text-white/70">{props.project?.name || "No project"}</span>
-          <div className={`flex gap-1 ${hasTauri ? "" : "invisible"}`}>
-            <button className="rounded-full px-2 py-0.5 hover:bg-white/10" onClick={() => { void window.__TAURI__?.core?.invoke("plugin:window|minimize") }}>−</button>
-            <button className="rounded-full px-2 py-0.5 hover:bg-white/10" onClick={() => { void window.__TAURI__?.core?.invoke("plugin:window|toggle_maximize") }}>□</button>
-            <button className="rounded-full px-2 py-0.5 hover:bg-[#ec3750]" onClick={() => { void window.__TAURI__?.core?.invoke("plugin:window|close") }}>×</button>
+        <div
+          data-tauri-drag-region
+          onMouseDown={(e) => {
+            if (e.button === 0 && !(e.target as HTMLElement).closest("button") && !(e.target as HTMLElement).closest("select")) {
+              void windowStartDrag()
+            }
+          }}
+          onDoubleClick={(e) => {
+            if (!(e.target as HTMLElement).closest("button") && !(e.target as HTMLElement).closest("select")) {
+              void windowToggleMaximize()
+            }
+          }}
+          className="flex h-9 shrink-0 select-none items-center justify-between border-b border-white/10 px-3 text-[11px] text-white/50 backdrop-blur-md"
+        >
+          <div data-tauri-drag-region className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#ec3750] animate-pulse"></span>
+            <span data-tauri-drag-region className="font-semibold text-white/90">The Rule of Thumb</span>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-[#ff8597] font-medium">Hack Club</span>
+          </div>
+
+          <div data-tauri-drag-region className="flex items-center gap-2">
+            <span data-tauri-drag-region className="font-mono text-[11px] text-white/80">
+              {props.project?.name || "No project selected"}
+            </span>
+            {props.sidecarLive ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#10b981]/15 px-2 py-0.5 text-[10px] text-[#34d399]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]"></span>
+                Sidecar Live
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+                Sidecar Standby
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] text-white/80 hover:bg-white/10 transition-colors">
+              <Palette className="w-3 h-3 text-[#ec3750]" />
+              <select
+                value={theme}
+                onChange={(e) => setTheme(e.target.value as ThemeId)}
+                className="bg-transparent text-[11px] text-white/80 outline-none cursor-pointer"
+                title="Change UI Theme"
+              >
+                {THEMES.map((t) => (
+                  <option key={t.id} value={t.id} className="bg-[#121214] text-white">
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={`flex items-center gap-0.5 ${hasTauri ? "" : "invisible"}`}>
+              <button
+                type="button"
+                className="rounded px-2.5 py-1 text-xs text-white/60 hover:bg-white/10 hover:text-white transition-colors"
+                title="Minimize Window"
+                onClick={() => { void windowMinimize() }}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                className="rounded px-2.5 py-1 text-xs text-white/60 hover:bg-white/10 hover:text-white transition-colors"
+                title="Maximize / Restore"
+                onClick={() => { void windowToggleMaximize() }}
+              >
+                □
+              </button>
+              <button
+                type="button"
+                className="rounded px-2.5 py-1 text-xs text-white/60 hover:bg-[#ec3750] hover:text-white transition-colors"
+                title="Close App"
+                onClick={() => { void windowClose() }}
+              >
+                ×
+              </button>
+            </div>
           </div>
         </div>
         <header className={`z-30 flex justify-center px-3 ${focus ? "hidden" : ""}`}>
@@ -231,13 +326,25 @@ export function Console(props: ConsoleProps) {
             </div>
           )}
           {!focus && (page === "docs" || page === "errors") && <ErrorDock {...props} />}
-          <div className={page === "ai" && (tasksOpen || !props.project) ? "hidden" : chatClass}>
+          <div className={page === "ai" && tasksOpen ? "hidden" : chatClass}>
             <VercelV0Chat
               hint={focus ? `${props.activeDocSlug || "docs"} in ${props.project?.name || "this project"}` : props.project?.name || hint}
               projectName={props.project?.name || ""}
               onNavigate={page === "ai" ? onPage : undefined}
               variant={page === "ai" || focus ? "screen" : "ask"}
               onClose={() => setChatOpen(false)}
+              stats={props.stats}
+              storedKeys={props.storedKeys}
+              liveKeys={props.liveKeys}
+              timerSeconds={props.timerSeconds}
+              timerRunning={props.timerRunning}
+              formatTimer={props.formatTimer}
+              rule={props.rule}
+              installedDocs={props.installedDocs}
+              onSelectDoc={(slug) => {
+                props.setActiveDocSlug(slug)
+                onPage("docs")
+              }}
             />
           </div>
         </div>
@@ -604,6 +711,9 @@ const DOC_LANGUAGES = ["sqlite", "python~3.13", "javascript", "typescript", "rus
 
 function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLock?: () => void }) {
   const [note, setNote] = useState("")
+  const [downloading, setDownloading] = useState<string | null>(null)
+  const [loadingArticle, setLoadingArticle] = useState(false)
+  const [localQuery, setLocalQuery] = useState(props.docQuery)
   const [width, setWidth] = useState(300)
   const [trail, setTrail] = useState<string[]>([])
   const [trailAt, setTrailAt] = useState(-1)
@@ -617,8 +727,20 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
     sheetRef.current.querySelector(`#${CSS.escape(hash)}`)?.scrollIntoView()
   }, [props.docHtml, props.currentDocTitle])
 
-  const openArticle = (path: string, record = true) => {
-    props.handleOpenDocArticle(path)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      props.handleSearchDocs(localQuery, props.activeDocType, props.activeDocSlug)
+    }, 180)
+    return () => clearTimeout(timer)
+  }, [localQuery])
+
+  const openArticle = async (path: string, record = true) => {
+    setLoadingArticle(true)
+    try {
+      await props.handleOpenDocArticle(path, props.activeDocSlug)
+    } finally {
+      setLoadingArticle(false)
+    }
     if (!record) return
     setTrail((current) => {
       const next = current.slice(0, trailAt + 1)
@@ -635,15 +757,22 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
       props.handleSearchDocs("", "", slug)
       return
     }
-    setNote(`Downloading ${slug}`)
-    const res = await callBackend("docs_download", { slug })
-    if (res && !res.error) {
-      props.setActiveDocSlug(slug)
-      props.refreshDocs()
-      props.handleSearchDocs("", "", slug)
-      setNote(`${slug} is ready`)
-    } else {
-      setNote(res?.error ? String(res.error) : "Download failed")
+    setDownloading(slug)
+    setNote(`Downloading ${slug}... DevDocs packages are being cached offline.`)
+    try {
+      const res = await callBackend("docs_download", { slug })
+      if (res && !res.error) {
+        props.setActiveDocSlug(slug)
+        props.refreshDocs()
+        props.handleSearchDocs("", "", slug)
+        setNote(`✓ ${slug} downloaded and ready offline`)
+      } else {
+        setNote(res?.error ? String(res.error) : "Download failed")
+      }
+    } catch (err: any) {
+      setNote(`Download failed: ${err.message}`)
+    } finally {
+      setDownloading(null)
     }
   }
 
@@ -664,24 +793,38 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
           </div>
           <div className="mt-2 text-[10px] text-white/40">{props.project ? `${props.project.name} languages` : "Languages"}</div>
           <div className="mt-1 flex flex-wrap gap-1">
-            {languages.map((slug) => (
-              <button
-                key={slug}
-                onClick={() => { void addLanguage(slug) }}
-                className={`rounded-full px-2 py-1 text-[11px] ${
-                  props.activeDocSlug === slug ? "bg-[#ec3750] text-white" : projectSlugs.includes(slug) ? "bg-[#8eb7ff]/20 text-[#d6e6ff]" : "bg-white/10 text-[#f6e9ed]"
-                }`}
-              >
-                {slug}{props.installedDocs.includes(slug) ? "" : " ↓"}
-              </button>
-            ))}
+            {languages.map((slug) => {
+              const isDownloading = downloading === slug
+              const isInstalled = props.installedDocs.includes(slug)
+              return (
+                <button
+                  key={slug}
+                  disabled={downloading !== null}
+                  onClick={() => { void addLanguage(slug) }}
+                  className={`rounded-full px-2.5 py-1 text-[11px] transition-all flex items-center gap-1 ${
+                    props.activeDocSlug === slug
+                      ? "bg-[#ec3750] text-white shadow-md shadow-[#ec3750]/30"
+                      : isDownloading
+                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse cursor-wait"
+                      : projectSlugs.includes(slug)
+                      ? "bg-[#8eb7ff]/20 text-[#d6e6ff] hover:bg-[#8eb7ff]/30"
+                      : "bg-white/10 text-[#f6e9ed] hover:bg-white/15"
+                  }`}
+                >
+                  {isDownloading && <span className="animate-spin text-[10px]">⏳</span>}
+                  <span>{slug}</span>
+                  {!isInstalled && !isDownloading && <span className="text-[10px] text-white/50">↓</span>}
+                  {isInstalled && !isDownloading && <span className="text-[9px] text-[#10b981]">●</span>}
+                </button>
+              )
+            })}
           </div>
           <div className="relative mt-2">
             <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-[#8d6b76]" />
             <input
-              value={props.docQuery}
-              onChange={(event) => props.handleSearchDocs(event.target.value)}
-              placeholder="Search the open set"
+              value={localQuery}
+              onChange={(event) => setLocalQuery(event.target.value)}
+              placeholder="Search the open set..."
               className="w-full rounded-full border border-white/10 bg-black/30 py-1.5 pl-7 pr-2 text-xs text-white outline-none"
             />
           </div>
@@ -758,7 +901,12 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
           openArticle(href.replace(/^\.\//, ""))
         }}
       >
-        {props.docHtml ? (
+        {loadingArticle ? (
+          <div className="flex flex-col items-center justify-center pt-28 text-center">
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-[#ec3750]"></div>
+            <p className="mt-4 text-xs font-mono text-white/50">Fetching offline documentation page...</p>
+          </div>
+        ) : props.docHtml ? (
           <div>
             <div className="mb-4 flex items-center gap-2 font-mono text-xs text-[#8eb7ff]">
               <button
