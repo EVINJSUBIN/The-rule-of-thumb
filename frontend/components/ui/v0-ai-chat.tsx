@@ -13,14 +13,6 @@ import {
     ArrowUpIcon,
     Paperclip,
     PlusIcon,
-    ShieldCheck,
-    Keyboard,
-    Clock,
-    BookOpen,
-    Sparkles,
-    Zap,
-    HelpCircle,
-    Flame,
 } from "lucide-react";
 
 function FigmaIcon({ className = "w-4 h-4" }: { className?: string }) {
@@ -153,30 +145,12 @@ export function VercelV0Chat({
     onNavigate,
     variant = "screen",
     onClose,
-    stats,
-    storedKeys = 0,
-    liveKeys = 0,
-    timerSeconds = 0,
-    timerRunning = false,
-    formatTimer,
-    rule,
-    installedDocs = [],
-    onSelectDoc,
 }: {
     hint?: string
     projectName?: string
     onNavigate?: (page: PageJump) => void
     variant?: "screen" | "ask"
     onClose?: () => void
-    stats?: { hours: number; aiCalls: number }
-    storedKeys?: number
-    liveKeys?: number
-    timerSeconds?: number
-    timerRunning?: boolean
-    formatTimer?: (seconds: number) => string
-    rule?: any
-    installedDocs?: string[]
-    onSelectDoc?: (slug: string) => void
 }) {
     const [value, setValue] = useState("");
     const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -246,176 +220,20 @@ export function VercelV0Chat({
             {!screen && (
                 <div className="flex items-center justify-between px-4 pb-1 pt-3">
                     <div>
-                        <div className="text-sm font-semibold text-white">Ask Mentor</div>
-                        <div className="text-[11px] text-white/50">Context: {hint}</div>
+                        <div className="text-sm font-semibold text-white">Ask</div>
+                        <div className="text-[11px] text-white/45">About {hint}</div>
                     </div>
                     <button type="button" onClick={onClose} className="rounded-full px-3 py-1 text-xs text-white/70 hover:bg-white/10 transition-colors">
                         Close
                     </button>
                 </div>
             )}
-            <div className={cn("min-h-0 flex-1 overflow-y-auto", screen ? "px-6 py-4" : "px-4 py-3")}>
+            <div className={cn("min-h-0 flex-1 overflow-y-auto", screen ? "px-6 py-6" : "px-4 py-3")}>
                 <div className={cn("mx-auto flex w-full flex-col gap-6", screen ? "max-w-3xl" : "max-w-none")}>
                     {messages.length === 0 && (
-                        <div className="py-2 space-y-5 animate-in fade-in duration-300">
-                            {/* Hack Club Mentor Hero Card */}
-                            <div className="relative overflow-hidden rounded-2xl border border-[var(--border,rgba(236,55,80,0.3))] bg-[var(--bg-card,#1a1f2c)] p-5 sm:p-6 shadow-xl backdrop-blur-md">
-                                <div className="absolute top-0 right-0 w-72 h-72 bg-[var(--accent-glow,rgba(236,55,80,0.12))] rounded-full blur-3xl -z-10 pointer-events-none" />
-                                
-                                <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-[var(--badge-bg,rgba(236,55,80,0.15))] text-[var(--badge-text,#ff8597)] border border-[var(--border,rgba(236,55,80,0.25))]">
-                                            <Flame className="w-3.5 h-3.5 text-[var(--accent,#ec3750)]" />
-                                            Hack Club Phantom Grant
-                                        </span>
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-400">
-                                            <ShieldCheck className="w-3.5 h-3.5" />
-                                            0% Code Generation
-                                        </span>
-                                    </div>
-                                    <span className="text-[11px] font-mono text-white/50 bg-white/5 px-2.5 py-1 rounded-full border border-white/5">
-                                        Grant Rule: &lt; 33.3% AI Usage
-                                    </span>
-                                </div>
-
-                                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                                    Learn the design. <span className="text-[var(--accent,#ec3750)]">You write the code.</span>
-                                </h2>
-                                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-white/70 max-w-2xl">
-                                    The mentor gives architectural specifications, documentation links, and debugging suggestions. 
-                                    Per Hack Club grant regulations, code solutions must be written by you directly in the workspace.
-                                </p>
-
-                                {/* Live Widgets Grid */}
-                                <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                                    {/* Widget 1: Rule of Thumb 1/3 Compliance */}
-                                    <div className="rounded-xl border border-white/10 bg-white/5 p-3 flex flex-col justify-between hover:border-[var(--border,rgba(236,55,80,0.3))] transition-colors">
-                                        <div className="flex items-center justify-between text-[11px] text-white/60 mb-2">
-                                            <span className="flex items-center gap-1.5 font-medium">
-                                                <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent,#ec3750)]" />
-                                                Rule of Thumb
-                                            </span>
-                                            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                                        </div>
-                                        <div>
-                                            <div className="text-base font-bold font-mono text-white">
-                                                {rule?.decision === "grant_eligible" || !rule ? "100% Compliant" : rule?.decision}
-                                            </div>
-                                            <div className="text-[10px] text-emerald-400/90 mt-0.5">
-                                                0% AI production code
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Widget 2: Live Human Telemetry */}
-                                    <div className="rounded-xl border border-white/10 bg-white/5 p-3 flex flex-col justify-between hover:border-[var(--border,rgba(236,55,80,0.3))] transition-colors">
-                                        <div className="flex items-center justify-between text-[11px] text-white/60 mb-2">
-                                            <span className="flex items-center gap-1.5 font-medium">
-                                                <Keyboard className="w-3.5 h-3.5 text-[var(--accent,#ec3750)]" />
-                                                Human Telemetry
-                                            </span>
-                                            <span className="text-[10px] font-mono text-white/50">
-                                                {timerRunning ? "● Active" : "Paused"}
-                                            </span>
-                                        </div>
-                                        <div>
-                                            <div className="text-base font-bold font-mono text-white">
-                                                {(storedKeys + liveKeys).toLocaleString()} <span className="text-xs font-normal text-white/50">keystrokes</span>
-                                            </div>
-                                            <div className="text-[10px] text-white/60 mt-0.5 flex items-center gap-1">
-                                                <Clock className="w-3 h-3 text-white/40" />
-                                                <span>Session: {formatTimer ? formatTimer(timerSeconds) : `${Math.floor(timerSeconds / 60)}m`}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Widget 3: Quick Offline Docs */}
-                                    <div className="rounded-xl border border-white/10 bg-white/5 p-3 flex flex-col justify-between hover:border-[var(--border,rgba(236,55,80,0.3))] transition-colors">
-                                        <div className="flex items-center justify-between text-[11px] text-white/60 mb-2">
-                                            <span className="flex items-center gap-1.5 font-medium">
-                                                <BookOpen className="w-3.5 h-3.5 text-[var(--accent,#ec3750)]" />
-                                                Offline Docs
-                                            </span>
-                                            <span className="text-[10px] text-white/40">{installedDocs.length} installed</span>
-                                        </div>
-                                        <div className="flex flex-wrap gap-1 mt-0.5">
-                                            {(installedDocs.length > 0 ? installedDocs.slice(0, 3) : ["python-3.13", "sqlite", "javascript"]).map((slug) => (
-                                                <button
-                                                    key={slug}
-                                                    type="button"
-                                                    onClick={() => onSelectDoc?.(slug)}
-                                                    className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-mono text-white/80 hover:bg-[var(--accent,#ec3750)] hover:text-white transition-colors"
-                                                >
-                                                    {slug}
-                                                </button>
-                                            ))}
-                                            {installedDocs.length > 3 && (
-                                                <span className="text-[10px] text-white/40 self-center">+{installedDocs.length - 3}</span>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Quick Prompt Recommendation Chips */}
-                            <div>
-                                <div className="flex items-center gap-2 mb-2.5 text-xs font-medium text-white/60">
-                                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent,#ec3750)]" />
-                                    <span>Suggested Questions for Mentor</span>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    {[
-                                        {
-                                            title: "Typing Speed Formula",
-                                            prompt: "How should I calculate human typing seconds from raw keystroke timestamps in Python?",
-                                            icon: Zap,
-                                        },
-                                        {
-                                            title: "Audit 1/3 AI Compliance",
-                                            prompt: "Audit my session log and check if my AI tool usage ratio conforms to Hack Club's 1/3 grant rule.",
-                                            icon: ShieldCheck,
-                                        },
-                                        {
-                                            title: "Analyze Runtime Error",
-                                            prompt: "Help me diagnose the latest compiler or runtime error from my terminal and find the doc article.",
-                                            icon: HelpCircle,
-                                        },
-                                        {
-                                            title: "SQLite Offline Performance",
-                                            prompt: "How can I configure SQLite WAL mode, busy_timeout, and indexing for offline speed?",
-                                            icon: BookOpen,
-                                        },
-                                    ].map((chip, idx) => (
-                                        <button
-                                            key={idx}
-                                            type="button"
-                                            onClick={() => {
-                                                setValue(chip.prompt);
-                                                if (textareaRef.current) {
-                                                    textareaRef.current.focus();
-                                                    adjustHeight();
-                                                }
-                                            }}
-                                            className="group flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/5 p-2.5 text-left transition-all hover:border-[var(--border,rgba(236,55,80,0.3))] hover:bg-white/10"
-                                        >
-                                            <div className="mt-0.5 rounded-lg bg-white/10 p-1.5 text-white/70 group-hover:bg-[var(--badge-bg,rgba(236,55,80,0.15))] group-hover:text-[var(--accent,#ec3750)] transition-colors">
-                                                <chip.icon className="w-3.5 h-3.5" />
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="text-xs font-semibold text-white/90 group-hover:text-white flex items-center justify-between">
-                                                    {chip.title}
-                                                    <span className="text-[10px] text-white/40 group-hover:text-[var(--accent,#ec3750)] font-normal">Ask →</span>
-                                                </div>
-                                                <div className="mt-0.5 text-[11px] leading-snug text-white/50 line-clamp-1">
-                                                    {chip.prompt}
-                                                </div>
-                                            </div>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
+                        <p className="pt-8 text-[15px] leading-7 text-white/45">
+                            Ask about the open page. The reply is a code block you type into the file.
+                        </p>
                     )}
                     {messages.map((message, index) => (
                         message.role === "you" ? (
@@ -460,7 +278,7 @@ export function VercelV0Chat({
                 />
                 {variant === "screen" && (
                     <div className="mb-2 flex gap-2 overflow-x-auto">
-                        <button type="button" onClick={() => { setMessages([]); setValue("") }} className="rounded-full bg-[var(--accent,#ec3750)] px-3 py-1 text-[11px] font-medium text-white hover:opacity-90 transition-opacity">New chat</button>
+                        <button type="button" onClick={() => { setMessages([]); setValue("") }} className="rounded-full bg-[#8eb7ff] px-3 py-1 text-[11px] text-black">New chat</button>
                         {chats.map((title, index) => (
                             <span key={`${title}-${index}`} className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/70">{title}</span>
                         ))}
@@ -479,7 +297,7 @@ export function VercelV0Chat({
                     </div>
                 )}
                 <form
-                    className="flex items-end gap-2 rounded-3xl border border-[var(--border,rgba(255,255,255,0.15))] bg-[var(--bg-card,#1a1f2c)] p-2 shadow-lg backdrop-blur-xl"
+                    className="flex items-end gap-2 rounded-3xl border border-white/15 bg-white/10 p-2 shadow-lg backdrop-blur-xl"
                     onSubmit={(event) => { event.preventDefault(); send() }}
                 >
                     <label className="mb-1 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/60 hover:bg-white/10 transition-colors">
@@ -517,7 +335,7 @@ export function VercelV0Chat({
                     <button
                         type="submit"
                         aria-label="Send"
-                        className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent,#ec3750)] hover:opacity-90 text-white transition-opacity"
+                        className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ec3750] text-white"
                     >
                         <ArrowUpIcon className="h-4 w-4" />
                     </button>

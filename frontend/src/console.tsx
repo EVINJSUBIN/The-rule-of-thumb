@@ -333,18 +333,6 @@ export function Console(props: ConsoleProps) {
               onNavigate={page === "ai" ? onPage : undefined}
               variant={page === "ai" || focus ? "screen" : "ask"}
               onClose={() => setChatOpen(false)}
-              stats={props.stats}
-              storedKeys={props.storedKeys}
-              liveKeys={props.liveKeys}
-              timerSeconds={props.timerSeconds}
-              timerRunning={props.timerRunning}
-              formatTimer={props.formatTimer}
-              rule={props.rule}
-              installedDocs={props.installedDocs}
-              onSelectDoc={(slug) => {
-                props.setActiveDocSlug(slug)
-                onPage("docs")
-              }}
             />
           </div>
         </div>
