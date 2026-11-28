@@ -86,6 +86,20 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
+    if (!project?.folder) return
+    const tick = async () => {
+      const pulse = await callBackend("vscode_pulse", { folder: project.folder })
+      if (pulse?.active) {
+        await callBackend("session_record", { durationSeconds: 60, projectName: project.name || "Project" })
+        void refreshSessions()
+      }
+    }
+    void tick()
+    const id = window.setInterval(() => { void tick() }, 60000)
+    return () => window.clearInterval(id)
+  }, [project?.folder, project?.name])
+
+  useEffect(() => {
     let lastSent = 0
     let file = ""
     const send = async () => {

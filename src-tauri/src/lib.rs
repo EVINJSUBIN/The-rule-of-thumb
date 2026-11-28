@@ -188,6 +188,19 @@ fn git_status(folder: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn file_summary(path: String, token: Option<String>) -> Result<String, String> {
+    sidecar_json(
+        "file_summary",
+        serde_json::json!({ "path": path, "token": token.unwrap_or_default() }),
+    )
+}
+
+#[tauri::command]
+fn vscode_pulse(folder: String) -> Result<String, String> {
+    sidecar_json("vscode_pulse", serde_json::json!({ "folder": folder }))
+}
+
+#[tauri::command]
 fn app_minimize(window: tauri::Window) -> Result<(), String> {
     window.minimize().map_err(|e| e.to_string())
 }
@@ -270,6 +283,8 @@ pub fn run() {
             projects_list,
             projects_add,
             git_status,
+            file_summary,
+            vscode_pulse,
             app_minimize,
             app_toggle_maximize,
             app_close,

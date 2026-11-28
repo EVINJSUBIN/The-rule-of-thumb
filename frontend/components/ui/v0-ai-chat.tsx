@@ -88,11 +88,11 @@ type PageJump = "docs" | "files" | "errors" | "tracker" | "dashboard" | "ai"
 
 function mentorReply(userText: string) {
     return [
-        "I’ve noted your question for the project mentor. I can help you reason through Hack Club programs, debugging steps, and which offline documentation to check. I won’t invent an answer or change your files.",
+        "I can point at the doc page and the file. I do not change the file.",
         "",
-        `Your question: ${userText.trim().slice(0, 900)}`,
+        "The cap is one third. After that share is used, I only show where to read and what you should type.",
         "",
-        "Open Docs for local references, or open Errors to keep an error report and ask about it.",
+        userText.trim().slice(0, 900),
     ].join("\n")
 }
 
@@ -225,7 +225,7 @@ export function VercelV0Chat({
                     </button>
                 </div>
             )}
-            <div className={cn("min-h-0 flex-1 overflow-y-auto", screen ? "px-6 py-6" : "px-4 py-3")}>
+            <div className={cn("min-h-0 flex-1 overflow-y-auto", screen ? "px-4 py-4" : "px-3 py-2")}>
                 <div className={cn("mx-auto flex w-full flex-col gap-6", screen ? "max-w-3xl" : "max-w-none")}>
                     {messages.length === 0 && (
                         <p className="pt-8 text-[15px] leading-7 text-white/45">

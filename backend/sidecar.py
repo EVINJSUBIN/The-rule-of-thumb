@@ -987,6 +987,91 @@ def handle_cloud_theme_set(theme_id, name, theme_data):
 # Dispatcher / CLI Entry Point
 # -------------------------------------------------------------
 
+def handle_file_summary(path, token=""):
+    if not path:
+        return {"error": "Missing path"}
+    full = os.path.abspath(os.path.join(BASE_DIR, str(path)))
+    base = os.path.abspath(BASE_DIR)
+    if full != base and not full.startswith(base + os.sep):
+        return {"error": "That file is outside the workspace"}
+    if not os.path.isfile(full):
+        return {"error": "File not found"}
+    try:
+        with open(full, "r", encoding="utf-8", errors="replace") as handle:
+            content = handle.read(12000)
+    except OSError as exc:
+        return {"error": str(exc)}
+    lines = content.splitlines()
+    heads = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith(("def ", "class ", "fn ", "function ", "export function ", "export const ", "pub fn ", "impl ")):
+            heads.append(stripped[:160])
+        if len(heads) >= 12:
+            break
+    name = os.path.basename(full)
+    bullets = "\n".join("- " + item for item in heads) or "- No functions or classes stood out in the first part of the file."
+    markdown = (
+        "# " + name + "\n\n"
+        + "This file is " + str(len(lines)) + " lines in this read. The notes below come from the file itself.\n\n"
+        + "## What is in it\n\n" + bullets + "\n\n"
+        + "## What to do\n\n"
+        + "Read the matching page in Docs, then type the change in your editor. This summary does not rewrite the file.\n"
+    )
+    source = "offline"
+    token = "" if token is None else str(token).strip()
+    if token and len(content.strip()) > 0:
+        try:
+            body = json.dumps({
+                "model": "gpt-4o-mini",
+                "messages": [
+                    {"role": "system", "content": "Explain this source file in plain English Markdown. Do not rewrite the file and do not invent behavior that is not in the text."},
+                    {"role": "user", "content": content[:8000]},
+                ],
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.openai.com/v1/chat/completions",
+                data=body,
+                headers={"Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "TheRuleOfThumb/0.1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            text = payload["choices"][0]["message"]["content"]
+            if isinstance(text, str) and text.strip():
+                markdown = text.strip()
+                source = "model"
+        except Exception as exc:
+            markdown += "\n\nThe model did not answer (" + str(exc)[:180] + "). The notes above are from the file.\n"
+    return {"status": "ok", "path": path, "markdown": markdown, "source": source}
+
+
+def handle_vscode_pulse(folder):
+    folder = "" if folder is None else str(folder)
+    root = os.path.abspath(os.path.join(BASE_DIR, folder))
+    base = os.path.abspath(BASE_DIR)
+    if root != base and not root.startswith(base + os.sep):
+        return {"error": "That folder is outside the workspace"}
+    if not os.path.isdir(root):
+        return {"error": "Project folder is not on disk"}
+    vscode = False
+    try:
+        proc = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Code.exe"], capture_output=True, text=True, timeout=6)
+        vscode = "Code.exe" in (proc.stdout or "")
+    except Exception:
+        vscode = False
+    newest = 0
+    now = datetime.now().timestamp()
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [name for name in dirs if name not in {".git", "node_modules", "target", "__pycache__"}]
+        for name in files:
+            try:
+                newest = max(newest, os.path.getmtime(os.path.join(dirpath, name)))
+            except OSError:
+                continue
+    fresh = newest > 0 and (now - newest) < 180
+    return {"status": "ok", "vscode": vscode, "active": bool(vscode and fresh), "folder": folder}
+
+
 def process_command(cmd, payload):
     if cmd == "read":
         return handle_read(payload.get("filename"))
@@ -1046,6 +1131,10 @@ def process_command(cmd, payload):
         return handle_projects_add(payload.get("name"), payload.get("tags"))
     elif cmd == "git_status":
         return handle_git_status(payload.get("folder") or "")
+    elif cmd == "file_summary":
+        return handle_file_summary(payload.get("path") or payload.get("filename"), payload.get("token") or "")
+    elif cmd == "vscode_pulse":
+        return handle_vscode_pulse(payload.get("folder") or "")
     elif cmd == "hackclub_get_config":
         return handle_hackclub_get_config()
     elif cmd == "hackclub_connect":

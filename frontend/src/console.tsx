@@ -153,15 +153,12 @@ export function Console(props: ConsoleProps) {
   const [fullScreen, setFullScreen] = useState(false)
   const focus = page === "docs" && locked
   const hint = props.currentDocTitle || props.activeDocSlug || "the page you have open"
-  const projectChat = !!props.project && page !== "dashboard" && page !== "settings"
-  const chatClass = focus
-    ? "relative flex h-[42vh] min-h-0 w-full shrink-0 flex-col border-t border-white/10 bg-[#07111f] lg:h-full lg:w-[min(380px,36vw)] lg:border-l lg:border-t-0"
-    : page === "ai"
-    ? "relative flex min-h-0 flex-1 flex-col"
-    : projectChat
-      ? "relative hidden h-[42vh] min-h-0 w-full shrink-0 flex-col border-t border-white/10 bg-[#07111f] md:flex lg:h-full lg:w-[min(360px,34vw)] lg:border-l lg:border-t-0"
-      : chatOpen
-      ? "fixed bottom-4 right-4 z-40 flex h-[min(640px,80vh)] w-[min(420px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[28px] border border-white/15 bg-[#252526]/85 shadow-2xl backdrop-blur-2xl"
+  const chatClass = page === "ai"
+    ? "relative flex min-h-0 flex-1 flex-col bg-[#10141c]"
+    : focus
+    ? "relative flex h-[42vh] min-h-0 w-full shrink-0 flex-col border-t border-white/10 bg-[#10141c] lg:h-full lg:w-[min(380px,36vw)] lg:border-l lg:border-t-0"
+    : chatOpen
+      ? "fixed bottom-4 right-4 z-40 flex h-[min(560px,70vh)] w-[min(400px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#161a22] shadow-xl"
       : "hidden"
   const ruleNote = !props.rule
     ? "Waiting for the sidecar."
@@ -262,7 +259,7 @@ export function Console(props: ConsoleProps) {
               void windowToggleMaximize()
             }
           }}
-          className="flex h-9 shrink-0 select-none items-center justify-between border-b border-white/10 px-3 text-[11px] text-white/50 backdrop-blur-md"
+          className="flex h-9 shrink-0 select-none items-center justify-between px-3 text-[11px] text-white/50"
         >
           <div data-tauri-drag-region className="flex items-center gap-2">
             <span data-tauri-drag-region className="font-semibold text-white/90">{props.project?.name || "The Rule of Thumb"}</span>
@@ -315,10 +312,10 @@ export function Console(props: ConsoleProps) {
           </div>
         </div>
         <header className={`z-30 flex justify-center px-3 ${focus ? "hidden" : ""}`}>
-          <nav className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/15 bg-white/10 px-1.5 py-1.5 shadow-lg backdrop-blur-xl">
+          <nav className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-[#161a22] px-1.5 py-1.5">
             {(props.project ? [
               { id: "docs" as PageId, label: "Docs", icon: BookOpen },
-              { id: "files" as PageId, label: "Workspace", icon: FolderTree },
+              { id: "files" as PageId, label: "Assist", icon: FolderTree },
               { id: "tracker" as PageId, label: "Time", icon: Timer },
               { id: "errors" as PageId, label: "Errors", icon: Bug },
               { id: "ai" as PageId, label: "Mentor", icon: Sparkles },
@@ -358,22 +355,8 @@ export function Console(props: ConsoleProps) {
             </div>
           )}
           {page === "ai" && !props.project && <div className="mx-auto flex flex-1 items-center text-sm text-white/50">Open a project workspace to use the mentor.</div>}
-          {page === "ai" && props.project && (
-            <div className="flex justify-center pt-1">
-              <button onClick={() => setTasksOpen((open) => !open)} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-white/70">
-                {tasksOpen ? "Back to chat" : `Tasks ${openTasks}`}
-              </button>
-            </div>
-          )}
-          {page === "ai" && tasksOpen && (
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-              <div className="mx-auto max-w-3xl">
-                <MentorDesk {...props} />
-              </div>
-            </div>
-          )}
           {!focus && page === "errors" && <ErrorDock {...props} />}
-          <div className={page === "ai" && tasksOpen ? "hidden" : chatClass}>
+          <div className={chatClass}>
             <VercelV0Chat
               hint={focus ? `${props.activeDocSlug || "docs"} in ${props.project?.name || "this project"}` : props.project?.name || hint}
               projectName={props.project?.name || ""}
@@ -725,7 +708,8 @@ function SettingsPage(props: ConsoleProps & { theme: ThemeId; setTheme: (theme: 
     <div><h1 className="text-2xl font-semibold text-white">Settings</h1><p className="mt-1 text-sm text-white/50">Your profile, Hackatime connection, and appearance.</p></div>
     <section className="space-y-3 rounded-3xl border border-white/10 bg-white/5 p-5"><h2 className="font-medium text-white">Profile</h2><label className="block text-xs text-white/55">Display name<input value={profile} onChange={e => setProfile(e.target.value)} placeholder="Your name" className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white" /></label><label className="block text-xs text-white/55">Hackatime username<input value={username} onChange={e => setUsername(e.target.value)} placeholder="Your Hackatime username" className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white" /></label></section>
     <section className="space-y-3 rounded-3xl border border-white/10 bg-white/5 p-5"><h2 className="font-medium text-white">Hackatime time tracking</h2><p className="text-xs leading-relaxed text-white/55">A username can read public stats, but sending coding time requires your Hackatime API key. Heartbeats send file name, language, project, and activity time only. Your source code stays on this device.</p><label className="block text-xs text-white/55">API key<input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} autoComplete="new-password" placeholder="Paste your Hackatime API key" className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 font-mono text-sm text-white" /></label><a className="text-xs text-[var(--accent)] underline" href="https://hackatime.hackclub.com/" target="_blank" rel="noreferrer">Find your API key in Hackatime</a></section>
-    <section className="space-y-3 rounded-3xl border border-white/10 bg-white/5 p-5"><h2 className="font-medium text-white">Appearance</h2><select value={props.theme} onChange={e => props.setTheme(e.target.value as ThemeId)} className="rounded-xl border border-white/10 bg-[var(--bg-surface)] px-3 py-2 text-sm text-white">{THEMES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></section>
+    <section className="space-y-3 rounded-3xl border border-white/10 bg-[#141820] p-5"><h2 className="font-medium text-white">Assist model</h2><p className="text-xs leading-relaxed text-white/55">File summaries are written from the file on disk. Paste a token only if you want a model to rewrite that summary. The token stays on this device.</p><label className="block text-xs text-white/55">Model token<input type="password" defaultValue={localStorage.getItem("ai_token") || ""} onBlur={(event) => localStorage.setItem("ai_token", event.target.value.trim())} autoComplete="new-password" placeholder="Optional" className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 font-mono text-sm text-white" /></label></section>
+    <section className="space-y-3 rounded-3xl border border-white/10 bg-[#141820] p-5"><h2 className="font-medium text-white">Appearance</h2><select value={props.theme} onChange={e => props.setTheme(e.target.value as ThemeId)} className="rounded-xl border border-white/10 bg-[var(--bg-surface)] px-3 py-2 text-sm text-white">{THEMES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></section>
     <button onClick={save} className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-medium text-white">Save settings</button>{message && <span className="ml-3 text-xs text-white/60">{message}</span>}
   </div>
 }
@@ -824,7 +808,7 @@ function Tracker(props: ConsoleProps & { autoSeconds: number; codingNow: boolean
         <div className="text-xs text-white/60">Hackatime coding time</div>
         <div className="mt-2 font-mono text-5xl text-white">{props.formatTimer(props.autoSeconds)}</div>
         <p className="mt-2 text-sm text-white/70">
-          {props.codingNow ? "Counting. You are typing." : "Waiting for typing. There is no start button."}
+          {props.codingNow ? "Counting while you type in this window." : "Also logging while VS Code has this project open and a file just changed."}
         </p>
         <p className="mt-1 text-xs text-white/50">A minute of typing is written to the local session log. Stored keys: {props.storedKeys}.</p>
         <form className="mt-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); void loadHackatime(username) }}>
@@ -890,11 +874,27 @@ function fileFolder(path: string) {
   return parts.length > 1 ? parts[0] : "root"
 }
 
+function PlainMd({ text }: { text: string }) {
+  return (
+    <div className="mx-auto max-w-2xl space-y-2 px-6 py-6">
+      {text.split("\n").map((line, index) => {
+        if (line.startsWith("# ")) return <h1 key={index} className="text-2xl font-semibold text-white">{line.slice(2)}</h1>
+        if (line.startsWith("## ")) return <h2 key={index} className="pt-3 text-lg text-[#9ec5ff]">{line.slice(3)}</h2>
+        if (line.startsWith("- ")) return <p key={index} className="text-sm leading-6 text-white/80">• {line.slice(2)}</p>
+        if (!line.trim()) return <div key={index} className="h-2" />
+        return <p key={index} className="text-sm leading-7 text-white/75">{line}</p>
+      })}
+    </div>
+  )
+}
+
 function Workspace(props: ConsoleProps & { onMentor: () => void; onDocs: () => void }) {
   const [gitText, setGitText] = useState("No project loaded.")
   const [draft, setDraft] = useState("")
   const [sidebarWidth, setSidebarWidth] = useState(220)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [summary, setSummary] = useState("Choose a file. Assist explains it in plain English. It does not open the editor.")
+  const [summaryNote, setSummaryNote] = useState("")
 
   useEffect(() => {
     if (!props.project?.folder) {
@@ -966,7 +966,14 @@ function Workspace(props: ConsoleProps & { onMentor: () => void; onDocs: () => v
                 {files.map((file) => (
                   <button
                     key={file}
-                    onClick={() => props.handleOpenFile(file)}
+                    onClick={() => {
+                      props.handleOpenFile(file)
+                      setSummaryNote("Reading the file…")
+                      void callBackend("file_summary", { path: file, token: localStorage.getItem("ai_token") || "" }).then((res) => {
+                        setSummary(res?.markdown || res?.error || "No summary.")
+                        setSummaryNote(res?.source === "model" ? "Written with the model." : "Written from the file on disk.")
+                      })
+                    }}
                     className={`flex w-full items-center gap-2 truncate px-3 py-1 text-left font-mono text-[11px] transition-colors ${
                       props.currentFile === file
                         ? "bg-[var(--accent,#ec3750)]/20 text-white font-medium border-l-2 border-[var(--accent,#ec3750)]"
@@ -1001,23 +1008,13 @@ function Workspace(props: ConsoleProps & { onMentor: () => void; onDocs: () => v
           }}
         />
 
-        <div className="flex min-w-0 flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)]">
-          <div className="flex items-center gap-3 border-b border-[var(--border,rgba(255,255,255,0.1))] px-3 py-2">
-            <span className="flex-1 truncate font-mono text-xs text-white">{props.currentFile || "No file open"}</span>
-            {props.fileNote && <span className="text-[11px] text-emerald-400 font-mono">{props.fileNote}</span>}
-            <button onClick={props.handleSaveFile} className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-black hover:bg-neutral-200 transition-colors shadow-sm">
-              <Save className="h-3 w-3" /> Save
-            </button>
+        <div className="flex min-w-0 flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#10141c]">
+          <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
+            <span className="flex-1 truncate text-sm text-white">{props.currentFile || "Assist"}</span>
+            {summaryNote && <span className="text-[11px] text-white/45">{summaryNote}</span>}
           </div>
-          <div className="min-h-0 flex-1">
-            <Editor
-              height="100%"
-              theme="vs-dark"
-              language={editorLanguage(props.currentFile)}
-              value={props.fileContent}
-              onChange={(value) => props.setFileContent(value ?? "")}
-              options={{ fontSize: 13, minimap: { enabled: false }, padding: { top: 12 } }}
-            />
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <PlainMd text={summary} />
           </div>
         </div>
 
@@ -1042,6 +1039,7 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
   const [trail, setTrail] = useState<string[]>([])
   const [trailAt, setTrailAt] = useState(-1)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [openMenu, setOpenMenu] = useState<"" | "lang" | "topic">("")
   const sheetRef = useRef<HTMLElement | null>(null)
   const projectSlugs: string[] = props.project?.slugs || []
   const languages = [...new Set([...projectSlugs, ...props.installedDocs, ...DOC_LANGUAGES])]
@@ -1125,41 +1123,31 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
               )}
             </div>
           </div>
-          <label className="mt-2 block text-[10px] text-white/40">{props.project ? `${props.project.name} language` : "Language"}</label>
-          <select
-            value={props.activeDocSlug}
-            disabled={downloading !== null}
-            onChange={(event) => { void addLanguage(event.target.value) }}
-            className="mt-1 w-full rounded-xl border border-white/15 bg-black/40 px-2 py-2 text-xs text-white outline-none"
-          >
-            {languages.map((slug) => (
-              <option key={slug} value={slug}>
-                {slug}{props.installedDocs.includes(slug) ? "" : " — download"}
-              </option>
-            ))}
-          </select>
-          {props.docTypes.length > 0 && (
-            <select
-              value={props.activeDocType}
-              onChange={(event) => changeTopic(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-white/15 bg-black/40 px-2 py-2 text-xs text-white outline-none"
-            >
-              {props.docTypes.map((type) => (
-                <option key={type.name} value={type.name}>{type.name}</option>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={() => setOpenMenu(openMenu === "lang" ? "" : "lang")} className="rounded-xl bg-[#1c2430] px-3 py-2 text-left text-xs text-white">
+              {props.activeDocSlug || "Language"}
+            </button>
+            <button type="button" onClick={() => setOpenMenu(openMenu === "topic" ? "" : "topic")} className="min-w-0 flex-1 truncate rounded-xl bg-[#1c2430] px-3 py-2 text-left text-xs text-white">
+              {props.activeDocType || "Topic"}
+            </button>
+          </div>
+          {openMenu === "lang" && (
+            <div className="mt-2 max-h-40 overflow-y-auto rounded-xl bg-[#10141c] p-1">
+              {languages.map((slug) => (
+                <button key={slug} type="button" disabled={downloading !== null} onClick={() => { setOpenMenu(""); void addLanguage(slug) }} className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-white hover:bg-white/10">
+                  {slug}{props.installedDocs.includes(slug) ? "" : " · download"}
+                </button>
               ))}
-            </select>
+            </div>
           )}
-          {props.docSearchResults.length > 0 && (
-            <select
-              value={props.currentDocTitle}
-              onChange={(event) => { void openArticle(event.target.value) }}
-              className="mt-2 w-full rounded-xl border border-white/15 bg-black/40 px-2 py-2 text-xs text-white outline-none"
-            >
-              <option value="">Jump to a page</option>
-              {props.docSearchResults.map((entry) => (
-                <option key={entry.path} value={entry.path}>{entry.name}</option>
+          {openMenu === "topic" && (
+            <div className="mt-2 max-h-40 overflow-y-auto rounded-xl bg-[#10141c] p-1">
+              {props.docTypes.map((type) => (
+                <button key={type.name} type="button" onClick={() => { setOpenMenu(""); changeTopic(type.name) }} className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-white hover:bg-white/10">
+                  {type.name}
+                </button>
               ))}
-            </select>
+            </div>
           )}
           <div className="relative mt-2">
             <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-[#8d6b76]" />
@@ -1227,7 +1215,7 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
       />}
       <article
         ref={sheetRef}
-        className="doc-sheet min-w-0 flex-1 overflow-y-auto rounded-2xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] px-6 py-6 pb-40 text-[var(--text,#dbe7f5)] shadow-xl"
+        className="doc-sheet min-w-0 flex-1 overflow-y-auto rounded-2xl border border-white/10 bg-[#0e1218] px-8 py-6 text-[var(--text,#dbe7f5)]"
         onClick={(event) => {
           const link = (event.target as HTMLElement).closest("a")
           if (!link) return
@@ -1243,6 +1231,11 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
           openArticle(href.replace(/^\.\//, ""))
         }}
       >
+        {props.project && (
+          <p className="mb-4 text-sm leading-6 text-[#9eb6d4]">
+            {props.project.name}: read {props.activeDocSlug || "a language"} here, then open Assist for a plain-English note on each file. You type the change.
+          </p>
+        )}
         {loadingArticle ? (
           <div className="flex flex-col items-center justify-center pt-28 text-center">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-[var(--accent,#ec3750)]"></div>
