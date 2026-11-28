@@ -239,9 +239,7 @@ export default function App() {
     const res = await callBackend("docs_installed")
     if (res && res.installed) {
       setInstalledDocs(res.installed)
-      if (res.installed.length > 0 && !res.installed.includes(activeDocSlug)) {
-        setActiveDocSlug(res.installed[0])
-      }
+      setActiveDocSlug((current) => (res.installed.includes(current) ? current : res.installed[0] || current))
     }
   }
 
@@ -269,7 +267,15 @@ export default function App() {
     if (res && !res.error) {
       chooseProject(res)
       void refreshProjects()
-      setActiveTab("files")
+      setActiveTab("docs")
+      const slug = Array.isArray(res.slugs) && res.slugs[0] ? String(res.slugs[0]) : ""
+      if (slug) {
+        setActiveDocSlug(slug)
+        void callBackend("docs_download", { slug }).then(() => {
+          void refreshDocs()
+          void handleSearchDocs("", "", slug)
+        })
+      }
     }
     return res
   }
@@ -325,7 +331,7 @@ export default function App() {
     }
     const res = await callBackend("session_record", {
       durationSeconds: elapsed,
-      projectName: "The Rule of Thumb",
+      projectName: project?.name || "The Rule of Thumb",
     })
     if (res && !res.error) {
       setSessionNote(`Logged ${res.duration_seconds ?? elapsed}s to coding_sessions`)

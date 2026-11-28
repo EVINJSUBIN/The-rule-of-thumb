@@ -153,12 +153,15 @@ export function Console(props: ConsoleProps) {
   const [fullScreen, setFullScreen] = useState(false)
   const focus = page === "docs" && locked
   const hint = props.currentDocTitle || props.activeDocSlug || "the page you have open"
+  const projectChat = !!props.project && page !== "dashboard" && page !== "settings"
   const chatClass = focus
-    ? "relative flex h-full min-h-0 w-[min(420px,40vw)] shrink-0 flex-col border-l border-white/10 bg-[#07111f]"
+    ? "relative flex h-[42vh] min-h-0 w-full shrink-0 flex-col border-t border-white/10 bg-[#07111f] lg:h-full lg:w-[min(380px,36vw)] lg:border-l lg:border-t-0"
     : page === "ai"
     ? "relative flex min-h-0 flex-1 flex-col"
-    : chatOpen
-      ? "fixed bottom-6 right-6 z-40 flex h-[min(640px,80vh)] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[28px] border border-white/15 bg-[#252526]/85 shadow-2xl backdrop-blur-2xl"
+    : projectChat
+      ? "relative hidden h-[42vh] min-h-0 w-full shrink-0 flex-col border-t border-white/10 bg-[#07111f] md:flex lg:h-full lg:w-[min(360px,34vw)] lg:border-l lg:border-t-0"
+      : chatOpen
+      ? "fixed bottom-4 right-4 z-40 flex h-[min(640px,80vh)] w-[min(420px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[28px] border border-white/15 bg-[#252526]/85 shadow-2xl backdrop-blur-2xl"
       : "hidden"
   const ruleNote = !props.rule
     ? "Waiting for the sidecar."
@@ -262,7 +265,7 @@ export function Console(props: ConsoleProps) {
           className="flex h-9 shrink-0 select-none items-center justify-between border-b border-white/10 px-3 text-[11px] text-white/50 backdrop-blur-md"
         >
           <div data-tauri-drag-region className="flex items-center gap-2">
-            <span data-tauri-drag-region className="font-semibold text-white/90">Hack Club Coding Desk</span>
+            <span data-tauri-drag-region className="font-semibold text-white/90">{props.project?.name || "The Rule of Thumb"}</span>
           </div>
 
           <div data-tauri-drag-region className="flex items-center gap-2">
@@ -313,11 +316,13 @@ export function Console(props: ConsoleProps) {
         </div>
         <header className={`z-30 flex justify-center px-3 ${focus ? "hidden" : ""}`}>
           <nav className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/15 bg-white/10 px-1.5 py-1.5 shadow-lg backdrop-blur-xl">
-            {(page === "dashboard" || page === "settings" ? pages : [
-              { id: "dashboard" as PageId, label: "Overview", icon: LayoutDashboard },
+            {(props.project ? [
               { id: "docs" as PageId, label: "Docs", icon: BookOpen },
               { id: "files" as PageId, label: "Workspace", icon: FolderTree },
-            ]).map((item) => (
+              { id: "tracker" as PageId, label: "Time", icon: Timer },
+              { id: "errors" as PageId, label: "Errors", icon: Bug },
+              { id: "ai" as PageId, label: "Mentor", icon: Sparkles },
+            ] : pages).map((item) => (
               <button
                 key={item.id}
                 onClick={() => onPage(item.id)}
@@ -328,7 +333,9 @@ export function Console(props: ConsoleProps) {
                 {item.label}{item.id === "ai" && openTasks ? ` ${openTasks}` : ""}
               </button>
             ))}
-            {page === "files" && <button onClick={() => onPage("ai")} className="rounded-full bg-[var(--accent)] px-3 py-1.5 text-xs text-white">Mentor</button>}
+            {props.project && (
+              <button onClick={() => { props.chooseProject(null); onPage("dashboard") }} className="rounded-full px-3 py-1.5 text-xs text-white/70 hover:bg-white/10">Close project</button>
+            )}
           </nav>
         </header>
 
@@ -339,11 +346,11 @@ export function Console(props: ConsoleProps) {
             <span className="text-xs text-white/50">{props.project?.name || "No project"} · {props.activeDocSlug || "pick a language"}</span>
           </div>
         )}
-        <div className={`flex min-h-0 flex-1 ${focus ? "flex-row" : "flex-col"} ${focus ? "" : page === "ai" ? "pt-1" : "px-3 pb-3 pt-3"}`}>
+        <div className={`flex min-h-0 flex-1 flex-col lg:flex-row ${focus || page === "ai" ? "" : "px-2 pb-2 pt-2 md:px-3"}`}>
           {page !== "ai" && (
             <div className={`min-h-0 min-w-0 flex-1 ${page === "docs" || page === "files" ? "overflow-hidden" : "overflow-y-auto"}`}>
               {page === "docs" && <Docs {...props} locked={focus} onLock={() => setLocked(true)} onAsk={() => setChatOpen(true)} />}
-              {page === "dashboard" && <Overview {...props} ruleNote={ruleNote} onOpenProject={(item) => { props.chooseProject(item); onPage("files") }} />}
+              {page === "dashboard" && <Overview {...props} ruleNote={ruleNote} onOpenProject={(item) => { props.chooseProject(item); onPage("docs") }} />}
               {page === "tracker" && <Tracker {...props} autoSeconds={auto.seconds} codingNow={auto.coding} />}
               {page === "files" && <Workspace {...props} onMentor={() => onPage("ai")} onDocs={() => onPage("docs")} />}
               {page === "errors" && <Errors {...props} onAsk={() => { setChatOpen(true); onPage("ai") }} />}
@@ -414,7 +421,9 @@ export function Console(props: ConsoleProps) {
                       Streak: {hackclubConfig.profile?.streak_count || 0} days · {hackclubConfig.profile?.posts_count || 0} scraps
                     </div>
                     <div className="text-[10px] text-white/50 mt-0.5">
-                      Phantom Grant: {hackclubConfig.profile?.hours_logged || 18.5}h / 40h logged
+                      {hackclubConfig.profile?.hours_logged != null
+                        ? `Hackatime: ${hackclubConfig.profile.hours_logged}h public`
+                        : "Hackatime public stats are off or unavailable"}
                     </div>
                   </div>
                 </div>
@@ -606,7 +615,11 @@ function ProjectGate({ projects, onCreate, onOpen }: { projects: any[]; onCreate
         void onCreate(name.trim(), tags).then((res) => setNote(res?.error ? String(res.error) : ""))
       }}>
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Project name" className="w-full rounded-full border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none" />
-        <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="Languages, comma separated" className="w-full rounded-full border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none" />
+        <select value={tags} onChange={(event) => setTags(event.target.value)} className="w-full rounded-full border border-white/15 bg-black/30 px-4 py-3 text-sm text-white outline-none">
+          {["python", "javascript", "typescript", "rust", "sqlite", "html", "css", "react"].map((lang) => (
+            <option key={lang} value={lang}>{lang}</option>
+          ))}
+        </select>
         <button className="rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm text-white">Create project</button>
       </form>
       {note && <p className="mt-3 text-xs text-[var(--accent)]">{note}</p>}
@@ -1024,6 +1037,7 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
   const [downloading, setDownloading] = useState<string | null>(null)
   const [loadingArticle, setLoadingArticle] = useState(false)
   const [localQuery, setLocalQuery] = useState(props.docQuery)
+  const skipQuerySearch = useRef(false)
   const [width, setWidth] = useState(300)
   const [trail, setTrail] = useState<string[]>([])
   const [trailAt, setTrailAt] = useState(-1)
@@ -1039,11 +1053,21 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
   }, [props.docHtml, props.currentDocTitle])
 
   useEffect(() => {
+    if (skipQuerySearch.current) {
+      skipQuerySearch.current = false
+      return
+    }
     const timer = setTimeout(() => {
-      props.handleSearchDocs(localQuery, props.activeDocType, props.activeDocSlug)
+      props.handleSearchDocs(localQuery, "", props.activeDocSlug)
     }, 180)
     return () => clearTimeout(timer)
   }, [localQuery])
+
+  const changeTopic = (typeName: string) => {
+    skipQuerySearch.current = true
+    setLocalQuery("")
+    props.handleSearchDocs("", typeName, props.activeDocSlug)
+  }
 
   const openArticle = async (path: string, record = true) => {
     setLoadingArticle(true)
@@ -1063,6 +1087,8 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
   }
 
   const addLanguage = async (slug: string) => {
+    skipQuerySearch.current = true
+    setLocalQuery("")
     if (props.installedDocs.includes(slug)) {
       props.setActiveDocSlug(slug)
       props.handleSearchDocs("", "", slug)
@@ -1088,7 +1114,7 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
   }
 
   return (
-    <div className="flex h-full min-h-0 gap-2">
+    <div className="flex h-full min-h-0 flex-col gap-2 md:flex-row">
       {sidebarOpen && <aside style={{ width }} className="flex shrink-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 text-[#f6e9ed] backdrop-blur-xl">
         <div className="border-b border-white/10 px-3 py-3">
           <div className="flex items-center justify-between gap-2">
@@ -1099,34 +1125,42 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
               )}
             </div>
           </div>
-          <div className="mt-2 text-[10px] text-white/40">{props.project ? `${props.project.name} languages` : "Languages"}</div>
-          <div className="mt-1 flex flex-wrap gap-1">
-            {languages.map((slug) => {
-              const isDownloading = downloading === slug
-              const isInstalled = props.installedDocs.includes(slug)
-              return (
-                <button
-                  key={slug}
-                  disabled={downloading !== null}
-                  onClick={() => { void addLanguage(slug) }}
-                  className={`rounded-full px-2.5 py-1 text-[11px] transition-all flex items-center gap-1 ${
-                    props.activeDocSlug === slug
-                      ? "bg-[#ec3750] text-white shadow-md shadow-[#ec3750]/30"
-                      : isDownloading
-                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse cursor-wait"
-                      : projectSlugs.includes(slug)
-                      ? "bg-[#8eb7ff]/20 text-[#d6e6ff] hover:bg-[#8eb7ff]/30"
-                      : "bg-white/10 text-[#f6e9ed] hover:bg-white/15"
-                  }`}
-                >
-                  {isDownloading && <span className="animate-spin text-[10px]">⏳</span>}
-                  <span>{slug}</span>
-                  {!isInstalled && !isDownloading && <span className="text-[10px] text-white/50">↓</span>}
-                  {isInstalled && !isDownloading && <span className="text-[9px] text-[#10b981]">Installed</span>}
-                </button>
-              )
-            })}
-          </div>
+          <label className="mt-2 block text-[10px] text-white/40">{props.project ? `${props.project.name} language` : "Language"}</label>
+          <select
+            value={props.activeDocSlug}
+            disabled={downloading !== null}
+            onChange={(event) => { void addLanguage(event.target.value) }}
+            className="mt-1 w-full rounded-xl border border-white/15 bg-black/40 px-2 py-2 text-xs text-white outline-none"
+          >
+            {languages.map((slug) => (
+              <option key={slug} value={slug}>
+                {slug}{props.installedDocs.includes(slug) ? "" : " — download"}
+              </option>
+            ))}
+          </select>
+          {props.docTypes.length > 0 && (
+            <select
+              value={props.activeDocType}
+              onChange={(event) => changeTopic(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-white/15 bg-black/40 px-2 py-2 text-xs text-white outline-none"
+            >
+              {props.docTypes.map((type) => (
+                <option key={type.name} value={type.name}>{type.name}</option>
+              ))}
+            </select>
+          )}
+          {props.docSearchResults.length > 0 && (
+            <select
+              value={props.currentDocTitle}
+              onChange={(event) => { void openArticle(event.target.value) }}
+              className="mt-2 w-full rounded-xl border border-white/15 bg-black/40 px-2 py-2 text-xs text-white outline-none"
+            >
+              <option value="">Jump to a page</option>
+              {props.docSearchResults.map((entry) => (
+                <option key={entry.path} value={entry.path}>{entry.name}</option>
+              ))}
+            </select>
+          )}
           <div className="relative mt-2">
             <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-[#8d6b76]" />
             <input
@@ -1141,7 +1175,7 @@ function Docs(props: ConsoleProps & { onAsk: () => void; locked?: boolean; onLoc
           {props.docTypes.map((type) => (
             <button
               key={type.name}
-              onClick={() => props.handleSearchDocs("", type.name, props.activeDocSlug)}
+              onClick={() => changeTopic(type.name)}
               className={`shrink-0 rounded-full px-2 py-1 text-[10px] ${
                 props.activeDocType === type.name ? "bg-white text-black" : "bg-white/10 text-white/70"
               }`}

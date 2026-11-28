@@ -64,8 +64,15 @@ fn docs_installed() -> Result<String, String> {
 }
 
 #[tauri::command]
-fn docs_search(slug: String, query: String) -> Result<String, String> {
-    sidecar_json("docs_search", serde_json::json!({ "slug": slug, "query": query }))
+fn docs_search(slug: String, query: String, type_name: Option<String>) -> Result<String, String> {
+    sidecar_json(
+        "docs_search",
+        serde_json::json!({
+            "slug": slug,
+            "query": query,
+            "type_name": type_name.unwrap_or_default()
+        }),
+    )
 }
 
 #[tauri::command]

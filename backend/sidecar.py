@@ -855,8 +855,8 @@ def handle_hackclub_connect(username="", slack_id="", api_key=""):
         "streak_count": 0,
         "posts_count": 0,
         "avatar": "",
-        "hours_logged": 18.5,
-        "grant_status": "Eligible (Active)",
+        "display_name": username,
+        "hours_logged": None,
     }
 
     if username:
@@ -868,10 +868,30 @@ def handle_hackclub_connect(username="", slack_id="", api_key=""):
             with urllib.request.urlopen(req, timeout=6) as resp:
                 scrap_json = json.loads(resp.read().decode("utf-8"))
                 if scrap_json and isinstance(scrap_json, dict):
-                    profile_data["avatar"] = scrap_json.get("avatar") or ""
-                    profile_data["streak_count"] = scrap_json.get("streakCount") or 0
-                    profile_data["posts_count"] = len(scrap_json.get("posts") or [])
-                    profile_data["slack_id"] = scrap_json.get("slackId") or slack_id
+                    profile_data["avatar"] = scrap_json.get("avatar") or scrap_json.get("avatarUrl") or ""
+                    profile_data["display_name"] = scrap_json.get("displayName") or scrap_json.get("username") or username
+                    profile_data["streak_count"] = scrap_json.get("streakCount") or scrap_json.get("streak") or 0
+                    posts = scrap_json.get("posts") or scrap_json.get("scrapbook") or []
+                    profile_data["posts_count"] = len(posts) if isinstance(posts, list) else 0
+                    profile_data["slack_id"] = scrap_json.get("slackId") or scrap_json.get("slackID") or slack_id
+        except Exception:
+            pass
+        try:
+            req = urllib.request.Request(
+                f"https://hackatime.hackclub.com/api/v1/users/{username}/stats?features=languages",
+                headers={"User-Agent": "TheRuleOfThumb/0.1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                stats = json.loads(resp.read().decode("utf-8"))
+                data = stats.get("data") if isinstance(stats, dict) else None
+                seconds = None
+                if isinstance(data, dict):
+                    seconds = data.get("total_seconds")
+                    profile_data["human_readable_total"] = data.get("human_readable_total") or ""
+                elif isinstance(stats, dict):
+                    seconds = stats.get("total_seconds")
+                if isinstance(seconds, (int, float)):
+                    profile_data["hours_logged"] = round(seconds / 3600, 2)
         except Exception:
             pass
 
