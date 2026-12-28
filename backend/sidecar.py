@@ -700,24 +700,106 @@ def project_folder_name(name):
     return os.path.join("projects", safe)
 
 
-def handle_git_status(folder):
+def _project_root(folder):
     folder = "" if folder is None else str(folder)
     root = os.path.abspath(os.path.join(BASE_DIR, folder))
     base = os.path.abspath(BASE_DIR)
     if root != base and not root.startswith(base + os.sep):
-        return {"error": "That folder is outside the workspace"}
+        return None
     if not os.path.isdir(root):
+        return None
+    return root
+
+
+def _safe_repo_path(path):
+    path = str(path or "").replace("\\", "/").strip()
+    if not path or path.startswith("/") or ".." in path.split("/") or ":" in path:
+        return None
+    return path
+
+
+def _run_git(root, args):
+    return subprocess.run(
+        ["git", *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+def handle_git_status(folder):
+    root = _project_root(folder)
+    if not root:
         return {"error": "Project folder is not on disk"}
     try:
-        proc = subprocess.run(
-            ["git", "status", "--short", "--branch"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            timeout=8,
-        )
+        proc = _run_git(root, ["status", "--short", "--branch"])
         text = (proc.stdout or proc.stderr or "").strip()
         return {"status": "ok", "folder": folder, "text": text or "Clean"}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+def handle_git(folder, action, path="", message=""):
+    root = _project_root(folder)
+    if not root:
+        return {"error": "Project folder is not on disk"}
+    action = str(action or "").strip()
+    if action not in {"status", "diff", "add", "commit", "pull", "push", "branch"}:
+        return {"error": "That git action is not available"}
+    try:
+        if action in {"status", "branch"}:
+            proc = _run_git(root, ["status", "--porcelain=v1", "-b"])
+            lines = (proc.stdout or "").splitlines()
+            head = lines[0][3:] if lines and lines[0].startswith("## ") else ""
+            branch = head.split("...")[0].strip() or head.strip()
+            ahead = re.search(r"ahead (\d+)", head)
+            behind = re.search(r"behind (\d+)", head)
+            remote = _run_git(root, ["remote"])
+            remote_name = (remote.stdout or "").splitlines()
+            files = []
+            for line in lines[1:]:
+                if len(line) < 4:
+                    continue
+                files.append({"code": line[:2], "path": line[3:]})
+            return {
+                "status": "ok",
+                "branch": branch,
+                "ahead": int(ahead.group(1)) if ahead else 0,
+                "behind": int(behind.group(1)) if behind else 0,
+                "remote": remote_name[0] if remote_name else "",
+                "files": files,
+            }
+        rel = _safe_repo_path(path) if action in {"diff", "add"} else ""
+        if action in {"diff", "add"} and not rel:
+            return {"error": "Pick a file inside the project"}
+        if action == "diff":
+            cached = _run_git(root, ["diff", "--cached", "--", rel])
+            work = _run_git(root, ["diff", "--", rel])
+            text = ((cached.stdout or "") + (work.stdout or "")).strip()
+            return {"status": "ok", "diff": (text or "No changes in this file.")[:20000]}
+        if action == "add":
+            proc = _run_git(root, ["add", "--", rel])
+            if proc.returncode != 0:
+                return {"error": (proc.stderr or proc.stdout or "Could not stage that file.").strip()}
+            return {"status": "ok", "text": "Staged."}
+        if action == "commit":
+            msg = str(message or "").strip()
+            if not msg or len(msg) > 500:
+                return {"error": "Write a commit message"}
+            proc = _run_git(root, ["commit", "-m", msg])
+            text = (proc.stdout or proc.stderr or "").strip()
+            if proc.returncode != 0:
+                return {"error": text or "Commit did not run"}
+            return {"status": "ok", "text": text[:500]}
+        remote = _run_git(root, ["remote"])
+        if not (remote.stdout or "").strip():
+            return {"error": "This project has no remote. Pull and push need one already set up."}
+        proc = _run_git(root, ["pull"] if action == "pull" else ["push"])
+        text = (proc.stdout or proc.stderr or "").strip()
+        if proc.returncode != 0:
+            return {"error": text or "Git could not reach the remote"}
+        return {"status": "ok", "text": text[:500] or "Done."}
     except Exception as e:
         return {"error": str(e)}
 
@@ -1131,6 +1213,13 @@ def process_command(cmd, payload):
         return handle_projects_add(payload.get("name"), payload.get("tags"))
     elif cmd == "git_status":
         return handle_git_status(payload.get("folder") or "")
+    elif cmd == "git":
+        return handle_git(
+            payload.get("folder") or "",
+            payload.get("action") or "",
+            payload.get("path") or "",
+            payload.get("message") or "",
+        )
     elif cmd == "file_summary":
         return handle_file_summary(payload.get("path") or payload.get("filename"), payload.get("token") or "")
     elif cmd == "vscode_pulse":

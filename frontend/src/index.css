@@ -3,6 +3,24 @@
 @tailwind utilities;
 
 :root,
+[data-theme="christmas"] {
+  --theme-name: "Christmas";
+  --bg: #071410;
+  --bg-surface: #0c211b;
+  --bg-card: #122d24;
+  --border: rgba(244, 201, 93, 0.28);
+  --accent: #d62839;
+  --accent-hover: #ef3b4d;
+  --accent-glow: rgba(214, 40, 57, 0.35);
+  --bg-gradient: radial-gradient(circle at 18% 0%, #3b0d14 0%, #0b241c 45%, #050e0b 100%);
+  --badge-bg: rgba(244, 201, 93, 0.16);
+  --badge-text: #fde68a;
+  --text: #e2e8e4;
+  --text-bright: #ffffff;
+  --text-muted: #93aba1;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+}
+
 [data-theme="hackclub"] {
   --theme-name: "Hack Club";
   --bg: #0d0f14;
@@ -97,37 +115,103 @@ body {
   border-radius: 3px;
 }
 
+.doc-sheet {
+  font-family: "Segoe UI", "Avenir Next", "Trebuchet MS", sans-serif;
+  font-size: 17px;
+  line-height: 1.75;
+  color: #d7e3f2;
+}
+.doc-read {
+  max-width: 44rem;
+  padding-bottom: 4rem;
+}
 .doc-sheet h1,
 .doc-sheet h2,
 .doc-sheet h3 {
-  color: #f4f8ff;
+  font-family: "Segoe UI", "Avenir Next", sans-serif;
   font-weight: 650;
-  margin: 1.4rem 0 0.6rem;
   letter-spacing: -0.03em;
+  line-height: 1.25;
 }
-
 .doc-sheet h1,
-.doc-sheet h1.fancy_title { font-size: 3rem; line-height: 1.05; color: #ffffff; }
-.doc-sheet h2 { font-size: 1.7rem; color: #9ec5ff; }
-.doc-sheet h3 { font-size: 1.25rem; color: #c5dcff; }
+.doc-sheet h1.fancy_title {
+  margin: 0.2rem 0 1.4rem;
+  font-size: 2rem;
+  color: #f7fbff;
+}
+.doc-sheet h2 {
+  margin: 2.4rem 0 0.8rem;
+  font-size: 1.35rem;
+  color: #d5e6ff;
+}
+.doc-sheet h3 {
+  margin: 1.8rem 0 0.6rem;
+  font-size: 1.08rem;
+  color: #c5d8f5;
+}
 .doc-sheet p,
-.doc-sheet li { color: #d5e4f7; line-height: 1.7; margin: 0.7rem 0; font-size: 1.05rem; }
-.doc-sheet a { color: #8eb7ff; text-decoration: underline; cursor: pointer; }
+.doc-sheet li {
+  margin: 0 0 1.15rem;
+  color: #d5e2f2;
+  font-size: 1.02rem;
+  line-height: 1.8;
+}
+.doc-sheet li { margin-bottom: 0.45rem; }
+.doc-sheet a {
+  color: #d7e6ff;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(158, 197, 255, 0.45);
+  cursor: pointer;
+}
 .doc-sheet [id] { scroll-margin-top: 1rem; }
 .doc-sheet .yyterm,
 .doc-sheet b,
-.doc-sheet strong { color: #9ec5ff; font-weight: 700; }
-.doc-sheet pre,
-.doc-sheet code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.doc-sheet pre {
-  background: #06101c;
-  color: #d6e6ff;
-  padding: 1rem 1.1rem;
-  overflow: auto;
-  border-radius: 16px;
-  border: 1px solid rgba(142, 183, 255, 0.25);
+.doc-sheet strong {
+  color: #f3f7ff;
+  font-weight: 650;
+  background: rgba(142, 183, 255, 0.14);
+  border-radius: 0.35rem;
+  padding: 0 0.28rem;
 }
-.doc-sheet code { font-size: 0.92em; color: #b7d4ff; }
+.doc-sheet pre,
+.doc-sheet code {
+  font-family: "Cascadia Code", "Cascadia Mono", Consolas, "Segoe UI Mono", monospace;
+}
+.doc-sheet pre {
+  margin: 0.4rem 0 1.6rem;
+  padding: 1.15rem 1.25rem;
+  overflow: auto;
+  border-radius: 14px;
+  background: #101820;
+  color: #d5e4f8;
+  line-height: 1.7;
+  font-size: 0.86rem;
+  box-shadow: inset 0 0 0 1px rgba(158, 197, 255, 0.08);
+}
+.doc-sheet :not(pre) > code,
+.doc-sheet code.tok-name {
+  font-size: 0.88em;
+  color: #d7e8ff;
+  background: rgba(142, 183, 255, 0.12);
+  border-radius: 0.35rem;
+  padding: 0.08rem 0.32rem;
+}
+.doc-sheet .tok-key { color: #f0c2cb; }
+.doc-sheet .tok-dir { color: #e7c98a; }
+.doc-sheet .tok-type { color: #b9d4ff; }
+.doc-sheet .tok-num { color: #f0d7a8; }
+.doc-sheet mark.ai-highlight {
+  background: rgba(236, 55, 80, 0.28);
+  color: #ffffff;
+  border-bottom: 2px solid var(--accent, #ec3750);
+  border-radius: 0.25rem;
+  padding: 0.05rem 0.2rem;
+}
+.doc-sheet ._attribution {
+  margin-top: 2rem;
+  color: #8ea0b8;
+  font-size: 0.82rem;
+}
 .doc-sheet svg.pikchr {
   display: block;
   width: 100%;
@@ -154,4 +238,30 @@ body {
   font-family: "Segoe UI", sans-serif;
   font-size: 16px;
   font-weight: 650;
+}
+
+.pane-fade {
+  background:
+    linear-gradient(180deg, rgba(16, 20, 28, 0) 0%, rgba(16, 20, 28, 0.45) 28px, rgba(16, 20, 28, 0.82) 72px, #10141c 140px);
+}
+
+.xmas-snow {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  opacity: 0.28;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #ffffff, transparent),
+    radial-gradient(2px 2px at 140px 80px, #fde68a, transparent),
+    radial-gradient(1.5px 1.5px at 260px 45px, #ffffff, transparent),
+    radial-gradient(2.5px 2.5px at 360px 120px, #ffffff, transparent),
+    radial-gradient(1.5px 1.5px at 90px 170px, #fde68a, transparent);
+  background-size: 400px 220px;
+  animation: xmas-drift 18s linear infinite;
+}
+
+@keyframes xmas-drift {
+  from { background-position: 0 0; }
+  to { background-position: 120px 220px; }
 }

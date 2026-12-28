@@ -83,8 +83,9 @@ function useAutoResizeTextarea({
     return { textareaRef, adjustHeight };
 }
 
-type ChatMessage = { role: "you" | "audit"; text: string; images?: string[] }
-type PageJump = "docs" | "files" | "errors" | "tracker" | "dashboard" | "ai"
+type ChatMessage = { role: "you" | "audit"; text: string; images?: string[]; source?: string }
+type ChatThread = { id: string; title: string; messages: ChatMessage[] }
+type PageJump = "mission" | "docs" | "files" | "errors" | "tracker" | "dashboard" | "ai"
 
 function mentorReply(userText: string) {
     return [
@@ -110,13 +111,23 @@ function splitBlocks(text: string) {
     return blocks
 }
 
+function inlineMarks(text: string) {
+    const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g)
+    return parts.map((part, index) => {
+        if (part.startsWith("**") && part.endsWith("**")) return <strong key={index} className="font-semibold text-white">{part.slice(2, -2)}</strong>
+        if (part.startsWith("`") && part.endsWith("`")) return <code key={index} className="rounded bg-white/10 px-1 py-0.5 font-mono text-[0.9em] text-[#d7e8ff]">{part.slice(1, -1)}</code>
+        if (part.startsWith("*") && part.endsWith("*") && part.length > 2) return <em key={index}>{part.slice(1, -1)}</em>
+        return <span key={index}>{part}</span>
+    })
+}
+
 function MessageBody({ text }: { text: string }) {
     return (
         <div className="space-y-3">
             {splitBlocks(text).map((block, index) =>
                 block.type === "code" ? (
-                    <div key={index} className="overflow-hidden rounded-xl border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)]">
-                        <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-white/50 border-b border-[var(--border,rgba(255,255,255,0.06))]">
+                    <div key={index} className="overflow-hidden rounded-xl border border-white/10 bg-[#141822]">
+                        <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5 text-[11px] text-white/50">
                             <span className="font-mono">{block.lang}</span>
                             <button
                                 type="button"
@@ -126,10 +137,17 @@ function MessageBody({ text }: { text: string }) {
                                 Copy
                             </button>
                         </div>
-                        <pre className="overflow-x-auto p-3 text-[13px] leading-6 font-mono text-[var(--text-bright,#ffffff)]"><code>{block.body}</code></pre>
+                        <pre className="overflow-x-auto p-3 font-mono text-[13px] leading-6 text-white"><code>{block.body}</code></pre>
                     </div>
                 ) : (
-                    <p key={index} className="whitespace-pre-wrap text-[15px] leading-7 text-[var(--text,#d4d4d8)]">{block.body.trim()}</p>
+                    <div key={index} className="space-y-2 text-[15px] leading-7 text-[#d4d4d8]">
+                        {block.body.trim().split("\n").map((line, lineIndex) => {
+                            const item = line.match(/^\s*[-*]\s+(.*)$/)
+                            if (item) return <p key={lineIndex} className="pl-4">{inlineMarks(item[1])}</p>
+                            if (!line.trim()) return <div key={lineIndex} className="h-2" />
+                            return <p key={lineIndex}>{inlineMarks(line)}</p>
+                        })}
+                    </div>
                 )
             )}
         </div>
@@ -139,49 +157,106 @@ function MessageBody({ text }: { text: string }) {
 export function VercelV0Chat({
     hint = "this project",
     projectName = "",
+    folder = "",
+    docSlug = "",
+    docPath = "",
     onNavigate,
+    onActions,
     variant = "screen",
     onClose,
+    incomingNote = null,
 }: {
     hint?: string
     projectName?: string
+    folder?: string
+    docSlug?: string
+    docPath?: string
     onNavigate?: (page: PageJump) => void
+    onActions?: (actions: any[]) => void
     variant?: "screen" | "ask"
     onClose?: () => void
+    incomingNote?: { id: string; title: string; text: string } | null
 }) {
     const [value, setValue] = useState("");
-    const [messages, setMessages] = useState<ChatMessage[]>([])
+    const [threads, setThreads] = useState<ChatThread[]>([{ id: "start", title: "New chat", messages: [] }])
+    const [activeId, setActiveId] = useState("start")
+    const [collapsed, setCollapsed] = useState(false)
     const [images, setImages] = useState<string[]>([])
-    const [chats, setChats] = useState<string[]>([])
+    const [isSending, setIsSending] = useState(false)
+    const messagesEndRef = useRef<HTMLDivElement | null>(null)
+    const activeRef = useRef(activeId)
+    activeRef.current = activeId
+    const active = threads.find((thread) => thread.id === activeId) || threads[0]
+    const messages = collapsed ? active.messages.filter((message) => message.role === "audit").slice(-1) : active.messages
     const { textareaRef, adjustHeight } = useAutoResizeTextarea({
         minHeight: 44,
         maxHeight: 280,
     });
     const [composerHeight, setComposerHeight] = useState(44)
 
+    const [notice, setNotice] = useState("Connects automatically to local agy / claude CLI, Ollama, or Gemini backup.")
+
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    }, [messages.length, isSending])
+
     const fileTask = async (text: string, attached: string[] = []) => {
-        const title = text.slice(0, 140)
-        const about = projectName ? `Project: ${projectName}\n` : ""
-        setMessages((current) => [
-            ...current,
-            { role: "you", text, images: attached },
-            {
-                role: "audit",
-                text: mentorReply(about + text),
-            },
-        ])
+        const targetThreadId = activeRef.current
+        // Show the user's message immediately so they see it right away!
+        setThreads((current) => current.map((thread) => thread.id === targetThreadId ? {
+            ...thread,
+            title: thread.messages.length === 0 ? text.slice(0, 42) || "Image" : thread.title,
+            messages: [
+                ...thread.messages,
+                { role: "you", text, images: attached },
+            ],
+        } : thread))
+        setCollapsed(false)
         setImages([])
-        await callBackend("tasks_add", {
-            title,
-            detail: "You write this. The audit chat does not write code.",
-            source: "ai_chat",
+        setIsSending(true)
+
+        try {
+            const token = localStorage.getItem("ai_token") || ""
+            const localModel = localStorage.getItem("local_llm_model") || ""
+            const reply = await callBackend("assist_reply", {
+                token,
+                localModel,
+                text,
+                project: projectName,
+                folder,
+                docSlug,
+                docPath,
+            })
+            const answer = reply?.error
+                ? `Could not reach AI: ${String(reply.error)}`
+                : (reply?.text || mentorReply(text))
+            if (reply?.notice) setNotice(String(reply.notice))
+            if (Array.isArray(reply?.actions) && reply.actions.length > 0 && onActions) {
+                onActions(reply.actions)
+            }
+            setThreads((current) => current.map((thread) => thread.id === targetThreadId ? {
+                ...thread,
+                messages: [
+                    ...thread.messages,
+                    { role: "audit", text: answer, source: reply?.source || "offline" },
+                ],
+            } : thread))
+        } finally {
+            setIsSending(false)
+        }
+    }
+
+    const closeThread = (id: string) => {
+        setThreads((current) => {
+            const next = current.filter((thread) => thread.id !== id)
+            if (next.length === 0) {
+                const fresh = { id: String(Date.now()), title: "New chat", messages: [] }
+                setActiveId(fresh.id)
+                return [fresh]
+            }
+            if (id === activeRef.current) setActiveId(next[0].id)
+            return next
         })
-        await callBackend("audit_log", {
-            toolName: "rule_of_thumb_chat",
-            action: "task_filed",
-            notes: title,
-        })
-        window.dispatchEvent(new Event("rule-of-thumb-tasks"))
     }
 
     useEffect(() => {
@@ -191,7 +266,18 @@ export function VercelV0Chat({
         }
         window.addEventListener("rule-of-thumb-ask", onAsk)
         return () => window.removeEventListener("rule-of-thumb-ask", onAsk)
-    }, [])
+    }, [projectName])
+
+    useEffect(() => {
+        if (!incomingNote?.id) return
+        const id = activeRef.current
+        setThreads((current) => current.map((thread) => thread.id === id ? {
+            ...thread,
+            title: thread.messages.length === 0 ? incomingNote.title : thread.title,
+            messages: [...thread.messages, { role: "audit", text: incomingNote.text }],
+        } : thread))
+        setCollapsed(false)
+    }, [incomingNote?.id])
 
     const send = () => {
         const text = value.trim()
@@ -199,7 +285,6 @@ export function VercelV0Chat({
         const attached = images
         setValue("")
         adjustHeight(true)
-        setChats((current) => [text.slice(0, 42) || "Image", ...current].slice(0, 8))
         void fileTask(text || "Look at the attached image.", attached)
     }
 
@@ -229,7 +314,7 @@ export function VercelV0Chat({
                 <div className={cn("mx-auto flex w-full flex-col gap-6", screen ? "max-w-3xl" : "max-w-none")}>
                     {messages.length === 0 && (
                         <p className="pt-8 text-[15px] leading-7 text-white/45">
-                            Ask general Hack Club questions, think through a project, or describe an error. Your files stay on this device.
+                            {notice} A click in the file list drops a plain-English note into this thread.
                         </p>
                     )}
                     {messages.map((message, index) => (
@@ -244,11 +329,21 @@ export function VercelV0Chat({
                             </div>
                         ) : (
                             <div key={index} className="text-left">
-                                <div className="mb-2 text-[11px] font-mono text-[var(--text-muted,#71717a)]">Mentor</div>
+                                <div className="mb-2 flex items-center gap-2 text-[11px] font-mono text-[var(--text-muted,#71717a)]">
+                                    <span>Assist</span>
+                                    {message.source && <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/70">{message.source}</span>}
+                                </div>
                                 <MessageBody text={message.text} />
                             </div>
                         )
                     ))}
+                    {isSending && (
+                        <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-xs text-white/75">
+                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/20 border-t-[var(--accent,#d62839)]" />
+                            <span>Processing via local AI (`agy` / `claude` / Ollama / Gemini)…</span>
+                        </div>
+                    )}
+                    <div ref={messagesEndRef} />
                 </div>
             </div>
             <div className={cn("mx-auto w-full", screen ? "max-w-3xl px-6 pb-4 pt-1" : "px-3 pb-3 pt-1")}>
@@ -274,16 +369,33 @@ export function VercelV0Chat({
                     }}
                 />
                 {variant === "screen" && (
-                    <div className="mb-2.5 flex items-center gap-1.5 overflow-x-auto">
+                    <div className="mb-2 flex items-center gap-1.5">
+                        <span className="rounded-full bg-white/5 px-2.5 py-1 text-[11px] text-white/55">{notice.startsWith("Gemini is on") ? "Gemini on" : "Gemini off"}</span>
                         <button
                             type="button"
-                            onClick={() => { setMessages([]); setValue("") }}
+                            onClick={() => {
+                                const id = String(Date.now())
+                                setThreads((current) => [{ id, title: "New chat", messages: [] }, ...current].slice(0, 8))
+                                setActiveId(id)
+                                setValue("")
+                                setCollapsed(false)
+                            }}
                             className="rounded-full bg-[var(--accent,#ec3750)] hover:opacity-90 px-3 py-1 text-[11px] font-medium text-white transition-opacity shadow-sm"
                         >
                             New chat
                         </button>
-                        {chats.map((title, index) => (
-                            <span key={`${title}-${index}`} className="rounded-full border border-[var(--border,rgba(255,255,255,0.1))] bg-[var(--bg-surface,#141822)] px-2.5 py-1 text-[11px] text-[var(--text,#d4d4d8)]">{title}</span>
+                        <button
+                            type="button"
+                            onClick={() => setCollapsed((open) => !open)}
+                            className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-white/80"
+                        >
+                            {collapsed ? "Show thread" : "File note"}
+                        </button>
+                        {threads.filter((thread) => thread.messages.length > 0 || threads.length > 1).map((thread) => (
+                            <span key={thread.id} className={`inline-flex items-center rounded-full ${thread.id === activeId ? "bg-white text-black" : "border border-white/10 text-white/70"}`}>
+                                <button type="button" onClick={() => { setActiveId(thread.id); setCollapsed(false) }} className="max-w-[8rem] truncate px-2.5 py-1 text-[11px]">{thread.title}</button>
+                                <button type="button" aria-label={`Close ${thread.title}`} onClick={() => closeThread(thread.id)} className="pr-2 text-[11px]">×</button>
+                            </span>
                         ))}
                     </div>
                 )}
@@ -300,10 +412,10 @@ export function VercelV0Chat({
                     </div>
                 )}
                 <form
-                    className="flex items-end gap-2 rounded-2xl border border-[var(--border,rgba(255,255,255,0.15))] bg-[var(--bg-card,#1a1f2c)] p-2 shadow-xl backdrop-blur-xl transition-all focus-within:border-[var(--accent,#ec3750)]"
+                    className="flex items-center gap-1 rounded-2xl bg-[#1a1f2c] px-2 py-1.5 focus-within:ring-1 focus-within:ring-[#ec3750]/70"
                     onSubmit={(event) => { event.preventDefault(); send() }}
                 >
-                    <label className="mb-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/60 hover:bg-white/10 transition-colors">
+                    <label className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/60 hover:bg-white/10 transition-colors">
                         <Paperclip className="h-4 w-4" />
                         <input
                             type="file"
@@ -330,17 +442,22 @@ export function VercelV0Chat({
                         placeholder={projectName ? `Ask about ${projectName}` : `Ask about ${hint}`}
                         rows={1}
                         className={cn(
-                            "max-h-[280px] flex-1 resize-none rounded-xl border-0 bg-transparent px-3 py-2 text-[14px] leading-6 text-white",
+                            "max-h-[160px] min-h-0 flex-1 resize-none rounded-xl border-0 bg-transparent px-2 py-1.5 text-[14px] leading-6 text-white",
                             "focus-visible:ring-0 focus-visible:ring-offset-0",
                             "placeholder:text-white/35"
                         )}
                     />
                     <button
                         type="submit"
+                        disabled={isSending}
                         aria-label="Send"
-                        className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent,#ec3750)] hover:opacity-90 text-white transition-opacity shadow-md"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent,#d62839)] text-white hover:opacity-90 disabled:opacity-50"
                     >
-                        <ArrowUpIcon className="h-4 w-4" />
+                        {isSending ? (
+                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        ) : (
+                            <ArrowUpIcon className="h-4 w-4" />
+                        )}
                     </button>
                 </form>
             </div>

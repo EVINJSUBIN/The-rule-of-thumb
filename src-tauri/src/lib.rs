@@ -1,36 +1,23 @@
-use std::path::PathBuf;
-use std::process::Command;
+mod engine;
 
-fn project_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
-}
+pub use engine::{dispatch, dispatch_json};
 
-/// Executes the Python sidecar engine with command and arguments.
 fn sidecar_json(cmd: &str, payload: serde_json::Value) -> Result<String, String> {
-    call_sidecar(cmd, Some(&payload.to_string()), None)
+    Ok(engine::dispatch(cmd, &payload).to_string())
 }
 
 fn call_sidecar(cmd: &str, arg1: Option<&str>, arg2: Option<&str>) -> Result<String, String> {
-    let mut command = Command::new("python");
-    command.arg("backend/sidecar.py").arg(cmd);
-    
-    if let Some(a1) = arg1 {
-        command.arg(a1);
-    }
-    if let Some(a2) = arg2 {
-        command.arg(a2);
-    }
-    
-    let output = command
-        .current_dir(project_root())
-        .output()
-        .map_err(|e| format!("Failed to invoke Python sidecar: {}", e))?;
-        
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).to_string());
-    }
-    
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    let payload = match arg1 {
+        Some(raw) => serde_json::from_str::<serde_json::Value>(raw).unwrap_or_else(|_| match cmd {
+            "read" => serde_json::json!({ "filename": raw }),
+            "list" => serde_json::json!({ "subpath": raw }),
+            "write" => serde_json::json!({ "file_path": raw, "content": arg2.unwrap_or("") }),
+            _ => serde_json::json!({}),
+        }),
+        None => serde_json::json!({}),
+    };
+    let payload = if payload.is_object() { payload } else { serde_json::json!({}) };
+    Ok(engine::dispatch(cmd, &payload).to_string())
 }
 
 #[tauri::command]
@@ -48,14 +35,20 @@ fn list_files(subpath: Option<String>) -> Result<String, String> {
     call_sidecar("list", subpath.as_deref(), None)
 }
 
-#[tauri::command]
-fn docs_available() -> Result<String, String> {
-    call_sidecar("docs_available", None, None)
+async fn sidecar_async(cmd: &'static str, payload: serde_json::Value) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::dispatch(cmd, &payload).to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn docs_download(slug: String) -> Result<String, String> {
-    sidecar_json("docs_download", serde_json::json!({ "slug": slug }))
+async fn docs_available() -> Result<String, String> {
+    sidecar_async("docs_available", serde_json::json!({})).await
+}
+
+#[tauri::command]
+async fn docs_download(slug: String) -> Result<String, String> {
+    sidecar_async("docs_download", serde_json::json!({ "slug": slug })).await
 }
 
 #[tauri::command]
@@ -64,8 +57,8 @@ fn docs_installed() -> Result<String, String> {
 }
 
 #[tauri::command]
-fn docs_search(slug: String, query: String, type_name: Option<String>) -> Result<String, String> {
-    sidecar_json(
+async fn docs_search(slug: String, query: String, type_name: Option<String>) -> Result<String, String> {
+    sidecar_async(
         "docs_search",
         serde_json::json!({
             "slug": slug,
@@ -73,11 +66,32 @@ fn docs_search(slug: String, query: String, type_name: Option<String>) -> Result
             "type_name": type_name.unwrap_or_default()
         }),
     )
+    .await
 }
 
 #[tauri::command]
-fn docs_get(slug: String, doc_path: String) -> Result<String, String> {
-    sidecar_json("docs_get", serde_json::json!({ "slug": slug, "doc_path": doc_path }))
+async fn docs_get(slug: String, doc_path: String) -> Result<String, String> {
+    sidecar_async("docs_get", serde_json::json!({ "slug": slug, "doc_path": doc_path })).await
+}
+
+#[tauri::command]
+async fn docs_hover_preview(slug: String, doc_path: String) -> Result<String, String> {
+    sidecar_async("docs_hover_preview", serde_json::json!({ "slug": slug, "doc_path": doc_path })).await
+}
+
+#[tauri::command]
+async fn docs_enhance(slug: String, doc_path: String, token: Option<String>, local_model: Option<String>, folder: Option<String>) -> Result<String, String> {
+    sidecar_async(
+        "docs_enhance",
+        serde_json::json!({
+            "slug": slug,
+            "doc_path": doc_path,
+            "token": token.unwrap_or_default(),
+            "local_model": local_model.unwrap_or_default(),
+            "folder": folder.unwrap_or_default()
+        }),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -127,11 +141,128 @@ fn telemetry_stats() -> Result<String, String> {
 }
 
 #[tauri::command]
-fn errors_analyze(error_text: String) -> Result<String, String> {
-    sidecar_json(
+async fn errors_analyze(
+    error_text: String,
+    token: Option<String>,
+    local_model: Option<String>,
+    use_ai: Option<bool>,
+    folder: Option<String>,
+) -> Result<String, String> {
+    sidecar_async(
         "errors_analyze",
-        serde_json::json!({ "error_text": error_text }),
+        serde_json::json!({
+            "error_text": error_text,
+            "token": token.unwrap_or_default(),
+            "local_model": local_model.unwrap_or_default(),
+            "use_ai": use_ai.unwrap_or(false),
+            "folder": folder.unwrap_or_default()
+        }),
     )
+    .await
+}
+
+#[tauri::command]
+async fn ai_providers_detect() -> Result<String, String> {
+    sidecar_async("ai_providers_detect", serde_json::json!({})).await
+}
+
+#[tauri::command]
+async fn assist_reply(
+    text: String,
+    project: Option<String>,
+    token: Option<String>,
+    local_model: Option<String>,
+    doc_slug: Option<String>,
+    doc_path: Option<String>,
+    folder: Option<String>,
+) -> Result<String, String> {
+    sidecar_async(
+        "assist_reply",
+        serde_json::json!({
+            "text": text,
+            "project": project.unwrap_or_default(),
+            "token": token.unwrap_or_default(),
+            "local_model": local_model.unwrap_or_default(),
+            "doc_slug": doc_slug.unwrap_or_default(),
+            "doc_path": doc_path.unwrap_or_default(),
+            "folder": folder.unwrap_or_default()
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn mission_get(project_id: i64) -> Result<String, String> {
+    sidecar_async("mission_get", serde_json::json!({ "project_id": project_id })).await
+}
+
+#[tauri::command]
+async fn mission_align(
+    project_id: i64,
+    project_name: String,
+    message: String,
+    token: Option<String>,
+    local_model: Option<String>,
+    folder: Option<String>,
+) -> Result<String, String> {
+    sidecar_async(
+        "mission_align",
+        serde_json::json!({
+            "project_id": project_id,
+            "project_name": project_name,
+            "message": message,
+            "token": token.unwrap_or_default(),
+            "local_model": local_model.unwrap_or_default(),
+            "folder": folder.unwrap_or_default()
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn mission_audit(
+    project_id: i64,
+    folder: String,
+    token: Option<String>,
+    local_model: Option<String>,
+) -> Result<String, String> {
+    sidecar_async(
+        "mission_audit",
+        serde_json::json!({
+            "project_id": project_id,
+            "folder": folder,
+            "token": token.unwrap_or_default(),
+            "local_model": local_model.unwrap_or_default()
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+fn practice_templates() -> Result<String, String> {
+    call_sidecar("practice_templates", None, None)
+}
+
+#[tauri::command]
+async fn practice_create(template_id: String, name: Option<String>) -> Result<String, String> {
+    sidecar_async(
+        "practice_create",
+        serde_json::json!({
+            "template_id": template_id,
+            "name": name.unwrap_or_default()
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn project_hackclub_check(folder: String) -> Result<String, String> {
+    sidecar_async("project_hackclub_check", serde_json::json!({ "folder": folder })).await
+}
+
+#[tauri::command]
+async fn file_run_local(path: String) -> Result<String, String> {
+    sidecar_async("file_run_local", serde_json::json!({ "path": path })).await
 }
 
 #[tauri::command]
@@ -188,11 +319,30 @@ fn git_status(folder: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn file_summary(path: String, token: Option<String>) -> Result<String, String> {
+fn git(folder: String, action: String, path: Option<String>, message: Option<String>) -> Result<String, String> {
     sidecar_json(
-        "file_summary",
-        serde_json::json!({ "path": path, "token": token.unwrap_or_default() }),
+        "git",
+        serde_json::json!({
+            "folder": folder,
+            "action": action,
+            "path": path.unwrap_or_default(),
+            "message": message.unwrap_or_default()
+        }),
     )
+}
+
+#[tauri::command]
+async fn file_summary(path: String, token: Option<String>, local_model: Option<String>, folder: Option<String>) -> Result<String, String> {
+    sidecar_async(
+        "file_summary",
+        serde_json::json!({
+            "path": path,
+            "token": token.unwrap_or_default(),
+            "local_model": local_model.unwrap_or_default(),
+            "folder": folder.unwrap_or_default()
+        }),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -268,6 +418,8 @@ pub fn run() {
             docs_installed,
             docs_search,
             docs_get,
+            docs_hover_preview,
+            docs_enhance,
             audit_log,
             audit_stats,
             session_record,
@@ -276,6 +428,15 @@ pub fn run() {
             telemetry_stats,
             errors_analyze,
             errors_list,
+            ai_providers_detect,
+            assist_reply,
+            mission_get,
+            mission_align,
+            mission_audit,
+            practice_templates,
+            practice_create,
+            project_hackclub_check,
+            file_run_local,
             tasks_add,
             tasks_list,
             tasks_update,
@@ -283,6 +444,7 @@ pub fn run() {
             projects_list,
             projects_add,
             git_status,
+            git,
             file_summary,
             vscode_pulse,
             app_minimize,

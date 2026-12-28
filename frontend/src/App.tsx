@@ -4,8 +4,14 @@ import { Console, type PageId, type ThemeId } from "@/src/console"
 import { ErrorBoundary } from "@/src/ErrorBoundary"
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<PageId>("dashboard")
-  const [theme, setTheme] = useState<ThemeId>(() => (localStorage.getItem("rot_theme") as ThemeId) || "hackclub")
+  const [activeTab, setActiveTab] = useState<PageId>(() => {
+    try {
+      return localStorage.getItem("rot_project") ? "mission" : "dashboard"
+    } catch {
+      return "dashboard"
+    }
+  })
+  const [theme, setTheme] = useState<ThemeId>(() => (localStorage.getItem("rot_theme") as ThemeId) || "christmas")
   const [chatOpen, setChatOpen] = useState(false)
   
   // Dashboard stats
@@ -27,6 +33,11 @@ export default function App() {
   const [downloadSlug, setDownloadSlug] = useState("")
   const [docHtml, setDocHtml] = useState("")
   const [currentDocTitle, setCurrentDocTitle] = useState("")
+  const [docEnhancement, setDocEnhancement] = useState<any>(null)
+  const [aiHighlights, setAiHighlights] = useState<string[]>([])
+  const docCacheRef = useRef<Map<string, { html: string; enhancement: any }>>(new Map())
+  const [aiProviders, setAiProviders] = useState<any>(null)
+  const [mission, setMission] = useState<any>(null)
 
   // Files state
   const [fileList, setFileList] = useState<string[]>([])
@@ -51,6 +62,8 @@ export default function App() {
   // Audit logs state
   const [auditLogs, setAuditLogs] = useState<any[]>([])
   const [projects, setProjects] = useState<any[]>([])
+  const [practiceTemplates, setPracticeTemplates] = useState<any[]>([])
+  const [runOutput, setRunOutput] = useState<{ ok: boolean; stdout: string; stderr: string; exit_code?: number } | null>(null)
   const [project, setProject] = useState<any>(() => {
     try {
       const saved = localStorage.getItem("rot_project")
@@ -70,6 +83,12 @@ export default function App() {
     refreshRule()
     refreshTasks()
     refreshErrors()
+    void callBackend("ai_providers_detect").then((res) => {
+      if (res && !res.error) setAiProviders(res)
+    })
+    void callBackend("practice_templates").then((res) => {
+      if (res && Array.isArray(res.templates)) setPracticeTemplates(res.templates)
+    })
     void refreshProjects()
     void handleSearchDocs("")
     const pulse = window.setInterval(() => {
@@ -221,27 +240,93 @@ export default function App() {
     refreshTasks()
   }
 
-  const openDocPage = async (slug: string, path: string) => {
+  const refreshMission = async (proj = project) => {
+    if (!proj?.id) {
+      setMission(null)
+      return
+    }
+    const res = await callBackend("mission_get", { project_id: proj.id })
+    if (res && !res.error) setMission(res)
+  }
+
+  const alignMission = async (message: string) => {
+    if (!project?.id || !message.trim()) return null
+    const res = await callBackend("mission_align", {
+      project_id: project.id,
+      project_name: project.name || "Project",
+      message,
+      token: localStorage.getItem("ai_token") || "",
+      local_model: localStorage.getItem("local_llm_model") || "",
+      folder: project.folder || "",
+    })
+    if (res && !res.error) {
+      setMission((prev: any) => ({ ...(prev || {}), ...res }))
+    }
+    return res
+  }
+
+  const auditMission = async (proj = project) => {
+    if (!proj?.id || !proj?.folder) return null
+    const res = await callBackend("mission_audit", {
+      project_id: proj.id,
+      folder: proj.folder,
+      token: localStorage.getItem("ai_token") || "",
+      local_model: localStorage.getItem("local_llm_model") || "",
+    })
+    if (res && !res.error) {
+      setMission((prev: any) => ({ ...(prev || {}), ...res }))
+    }
+    return res
+  }
+
+  useEffect(() => {
+    if (!project?.id) return
+    void refreshMission(project).then(() => void auditMission(project))
+    const onUnload = () => {
+      void callBackend("mission_audit", {
+        project_id: project.id,
+        folder: project.folder || "",
+        token: localStorage.getItem("ai_token") || "",
+        local_model: localStorage.getItem("local_llm_model") || "",
+      })
+    }
+    window.addEventListener("beforeunload", onUnload)
+    return () => window.removeEventListener("beforeunload", onUnload)
+  }, [project?.id, project?.folder])
+
+  const openDocPage = async (slug: string, path: string, highlights: string[] = []) => {
     if (!slug || !path) return
+    const slugChanged = slug !== activeDocSlug
     setActiveDocSlug(slug)
     setActiveTab("docs")
-    setCurrentDocTitle(path)
-    const article = await callBackend("docs_get", { slug, doc_path: path })
-    if (article && article.html) setDocHtml(article.html)
-    else setDocHtml("")
-    void handleSearchDocs("", "", slug)
+    setAiHighlights(highlights)
+    await handleOpenDocArticle(path, slug)
+    if (slugChanged) {
+      void handleSearchDocs("", "", slug)
+    }
   }
 
   const analyzeError = async () => {
     if (!errorText.trim()) return
-    const res = await callBackend("errors_analyze", { errorText })
+    const res = await callBackend("errors_analyze", {
+      errorText,
+      token: localStorage.getItem("ai_token") || "",
+      local_model: localStorage.getItem("local_llm_model") || "",
+      use_ai: true,
+      folder: project?.folder || "",
+    })
     if (res && !res.error) {
       const match = res.match?.logic === "ready" ? res.match.result : null
       if (match?.slug && match?.doc_path) {
-        setErrorNote(match.title ? `${match.title} · ${match.slug}` : "Opened the matching page.")
-        await openDocPage(match.slug, match.doc_path)
+        const guide = match.analysis
+          ? ` — ${String(match.analysis).slice(0, 120)}`
+          : match.guide_summary
+            ? ` — ${String(match.guide_summary).slice(0, 110)}`
+            : ""
+        setErrorNote((match.title ? `${match.title} · ${match.slug}` : "Opened the matching page.") + guide)
+        await openDocPage(match.slug, match.doc_path, Array.isArray(match.terms) ? match.terms : [])
       } else {
-        setErrorNote(match?.reason || "Saved. No installed page matched.")
+        setErrorNote(match?.analysis || match?.reason || "Saved. No installed page matched.")
       }
       refreshErrors()
     } else {
@@ -281,8 +366,8 @@ export default function App() {
     if (res && !res.error) {
       chooseProject(res)
       void refreshProjects()
-      setActiveTab("docs")
       const slug = Array.isArray(res.slugs) && res.slugs[0] ? String(res.slugs[0]) : ""
+      setActiveTab("mission")
       if (slug) {
         setActiveDocSlug(slug)
         void callBackend("docs_download", { slug }).then(() => {
@@ -314,9 +399,75 @@ export default function App() {
   const handleOpenDocArticle = async (path: string, slug?: string) => {
     const targetSlug = slug || activeDocSlug
     setCurrentDocTitle(path)
+    const cacheKey = `${targetSlug}:${path}`
+    const cached = docCacheRef.current.get(cacheKey)
+    if (cached) {
+      setDocHtml(cached.html)
+      setDocEnhancement(cached.enhancement)
+      if (Array.isArray(cached.enhancement?.highlights)) {
+        setAiHighlights(cached.enhancement.highlights)
+      }
+      return
+    }
     const res = await callBackend("docs_get", { slug: targetSlug, doc_path: path, docPath: path })
     if (res && res.html) {
+      const enh = res.enhancement || null
+      if (docCacheRef.current.size >= 60) {
+        const firstKey = docCacheRef.current.keys().next().value
+        if (firstKey) docCacheRef.current.delete(firstKey)
+      }
+      docCacheRef.current.set(cacheKey, { html: res.html, enhancement: enh })
       setDocHtml(res.html)
+      setDocEnhancement(enh)
+      if (Array.isArray(enh?.highlights)) {
+        setAiHighlights(enh.highlights)
+      }
+    }
+  }
+
+  const enhanceCurrentDoc = async () => {
+    if (!activeDocSlug || !currentDocTitle) return null
+    const res = await callBackend("docs_enhance", {
+      slug: activeDocSlug,
+      doc_path: currentDocTitle,
+      token: localStorage.getItem("ai_token") || "",
+      local_model: localStorage.getItem("local_llm_model") || "",
+      folder: project?.folder || "",
+    })
+    if (res && !res.error && res.enhancement) {
+      setDocEnhancement(res.enhancement)
+      if (Array.isArray(res.enhancement.highlights)) {
+        setAiHighlights(res.enhancement.highlights)
+      }
+      const cacheKey = `${activeDocSlug}:${currentDocTitle}`
+      const existing = docCacheRef.current.get(cacheKey)
+      if (existing) {
+        docCacheRef.current.set(cacheKey, { ...existing, enhancement: res.enhancement })
+      }
+    }
+    return res
+  }
+
+  const applyAiActions = async (actions: any[]) => {
+    const highlights: string[] = []
+    let targetSlug = activeDocSlug
+    let targetPath = ""
+    for (const act of actions) {
+      if (!act || typeof act !== "object") continue
+      if (act.type === "open_doc" && act.path) {
+        targetSlug = act.slug || activeDocSlug
+        targetPath = act.path
+      } else if (act.type === "highlight_text" && act.text) {
+        highlights.push(String(act.text))
+      } else if (act.type === "add_task" && act.title) {
+        await callBackend("tasks_add", { title: String(act.title), detail: String(act.detail || ""), source: "ai" })
+        void refreshTasks()
+      }
+    }
+    if (targetPath) {
+      await openDocPage(targetSlug, targetPath, highlights)
+    } else if (highlights.length > 0) {
+      setAiHighlights(highlights)
     }
   }
 
@@ -332,7 +483,66 @@ export default function App() {
     if (!currentFile) return
     const res = await callBackend("write_file", { file_path: currentFile, content: fileContent })
     setFileNote(res && !res.error ? "Saved to disk" : "Save failed")
-    if (res && !res.error) window.dispatchEvent(new Event("hackatime-file-saved"))
+    if (res && !res.error) {
+      window.dispatchEvent(new Event("hackatime-file-saved"))
+      void refreshFiles()
+    }
+  }
+
+  const handleCreateFile = async (relName: string) => {
+    const clean = relName.trim().replace(/^[/\\]+/, "")
+    if (!clean) return
+    const target = project?.folder && !clean.startsWith(project.folder)
+      ? `${project.folder}/${clean}`
+      : clean
+    const res = await callBackend("write_file", { file_path: target, content: "" })
+    if (res && !res.error) {
+      await refreshFiles(project?.folder || "")
+      setCurrentFile(target)
+      setFileContent("")
+      setFileNote(`Created ${clean}`)
+    } else {
+      setFileNote(res?.error ? String(res.error) : "Could not create file")
+    }
+  }
+
+  const runCurrentFile = async () => {
+    if (!currentFile) return
+    setRunOutput(null)
+    await handleSaveFile()
+    const res = await callBackend("file_run_local", { path: currentFile })
+    if (res && !res.error) {
+      setRunOutput({
+        ok: !!res.ok,
+        stdout: String(res.stdout || ""),
+        stderr: String(res.stderr || ""),
+        exit_code: typeof res.exit_code === "number" ? res.exit_code : undefined,
+      })
+    } else {
+      setRunOutput({ ok: false, stdout: "", stderr: String(res?.error || "Could not run file") })
+    }
+  }
+
+  const startPracticeProject = async (templateId: string, customName = "") => {
+    const res = await callBackend("practice_create", { template_id: templateId, name: customName })
+    if (res && !res.error) {
+      chooseProject(res)
+      void refreshProjects()
+      void refreshTasks()
+      const slug = Array.isArray(res.slugs) && res.slugs[0] ? String(res.slugs[0]) : ""
+      if (slug) {
+        setActiveDocSlug(slug)
+        void callBackend("docs_download", { slug }).then(() => {
+          void refreshDocs()
+          void handleSearchDocs("", "", slug)
+        })
+      }
+      if (res.starter_file) {
+        await handleOpenFile(String(res.starter_file))
+      }
+      setActiveTab("files")
+    }
+    return res
   }
 
   const stopAndRecord = async () => {
@@ -366,6 +576,12 @@ export default function App() {
 
   const openPage = (id: PageId) => {
     setActiveTab(id)
+    if (id === "mission") {
+      void refreshMission()
+      void refreshTasks()
+      void refreshRule()
+      void refreshStats()
+    }
     if (id === "dashboard") {
       void refreshStats()
       void refreshRule()
@@ -407,6 +623,14 @@ export default function App() {
         setDownloadSlug={setDownloadSlug}
         docHtml={docHtml}
         currentDocTitle={currentDocTitle}
+        docEnhancement={docEnhancement}
+        aiHighlights={aiHighlights}
+        enhanceCurrentDoc={enhanceCurrentDoc}
+        applyAiActions={applyAiActions}
+        aiProviders={aiProviders}
+        mission={mission}
+        alignMission={alignMission}
+        auditMission={() => auditMission(project)}
         fileList={fileList}
         currentFile={currentFile}
         fileContent={fileContent}
@@ -435,6 +659,13 @@ export default function App() {
         handleOpenDocArticle={handleOpenDocArticle}
         handleOpenFile={handleOpenFile}
         handleSaveFile={handleSaveFile}
+        handleCreateFile={(name) => { void handleCreateFile(name) }}
+        runCurrentFile={() => { void runCurrentFile() }}
+        runOutput={runOutput}
+        practiceTemplates={practiceTemplates}
+        startPracticeProject={startPracticeProject}
+        analyzeErrorText={(text) => { setErrorText(text); setActiveTab("errors") }}
+        openDocPage={(slug, path) => { void openDocPage(slug, path) }}
         stopAndRecord={() => { void stopAndRecord() }}
         markTask={(id, status) => { void markTask(id, status) }}
         analyzeError={() => { void analyzeError() }}

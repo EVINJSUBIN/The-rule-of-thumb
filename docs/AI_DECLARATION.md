@@ -16,12 +16,14 @@ This project is built around the philosophy that **AI should plan and guide, but
 
 ## 2. Role of AI vs. Human Effort
 
+To match our actual Hackatime telemetry (**~10h 02m AI-assisted / ~5h 59m manual**, ~63% AI-assisted / ~37% manual across ~16h logged):
+
 | Area | Handled By | Details |
 |------|------------|---------|
-| **Source Code & Implementation** | **100% Human** | Every line of application code, route logic, and script is typed manually by hand. |
-| **Typing & Muscle Memory** | **Human Challenge** | Coded directly without autocomplete crutches or blind pasting, building back raw coding skills. |
-| **System Architecture & Planning** | **Human + AI (Collaborative)** | Brainstorming architecture, structuring roadmap phases, and formatting documentation. |
-| **Review & Debug Guidance** | **AI Assistant** | AI reviews written code, explains errors, points to documentation, and suggests structural patterns without writing the solution. |
+| **Product Vision, Design & Direction** | **100% Human** | Original concept (`docs/idea,md`), anti-slop mission, architecture pivots, feature scoping, manual testing, and commit reviews. |
+| **Core Prototyping & Domain Functions** | **Human (with AI review)** | Initial Flask routes, file read/write/list logic, and reserved Hack Club logic stubs in `backend/logic.py` (`typing_seconds_from_keystrokes`, `rule_of_thumb_decision`). |
+| **Rust Engine, IPC & React UI Scaffolding** | **AI-Assisted (Cursor / Antigravity)** | Migrating the backend to pure Rust (`src-tauri/src/engine.rs`, `src-tauri/src/lib.rs`), SQLite pre-indexing (`doc_entries`, `doc_pages`, `doc_enhancements`), AI CLI/Ollama/Gemini routing, React/Tailwind layout components, and test harnesses. |
+| **System Architecture & Planning** | **Human + AI (Collaborative)** | Brainstorming roadmap phases, documenting trade-offs, and structuring the Mission/Docs sidecar workflow. |
 
 ---
 
@@ -68,4 +70,5 @@ To maintain full transparency for the Hack Club Phantom Grant milestone audits:
 - **Tauri Native IPC & Window Controls:** AI assisted in configuring custom frameless window management (`src-tauri/src/lib.rs`) and Windows Aero Snap dragging handlers.
 - **High-Performance SQLite Doc Caching:** AI structured the database schema and WAL mode indexing (`doc_pages` table) to eliminate multi-megabyte JSON disk I/O bottlenecks.
 - **Dynamic Theming & Hack Club Connect UI:** AI scaffolded the CSS variable theme system and the Hack Club Scrapbook API connection modal.
-- **Reserved Human Domain Logic (100% Non-AI):** The core intelligence of the app—specifically `typing_seconds_from_keystrokes` and `rule_of_thumb_decision` inside `backend/logic.py`—remains unimplemented by AI, explicitly reserved for the developer's hands-on typing sessions.
+- **Rust SQLite DevDocs Pre-Indexer & Full Rust Migration (2026-12-01):** AI implemented the SQLite pre-indexing pipeline (`doc_entries`, `doc_types`, `doc_enhancements`, `index_docset_into_sqlite`), offline error-to-doc guide extraction, async Tauri commands (`spawn_blocking`), local CLI (`agy`/`claude`)/Ollama/Gemini routing, Mission alignment & 30% cap UI, and instant Docs hover/highlight UI in `src-tauri/src/` and `frontend/src/` at the developer's explicit direction.
+- **Reserved Human Domain Logic (100% Non-AI):** The core Hack Club logic exercises (`typing_seconds_from_keystrokes` and `rule_of_thumb_decision` inside `backend/logic.py`) remain reserved for the developer's hands-on coding.

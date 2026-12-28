@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Rule of Thumb</title>
+  <style>
+    :root {
+      --bg: #071410;
+      --surface: rgba(16, 36, 30, 0.72);
+      --border: rgba(244, 201, 93, 0.18);
+      --border-soft: rgba(255, 255, 255, 0.1);
+      --accent: #d62839;
+      --accent-hover: #ef3b4d;
+      --gold: #f4c95d;
+      --text: #e2e8e4;
+      --muted: #93aba1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 18% 0%, #3b0d14 0%, #0b241c 45%, #050e0b 100%);
+      background-attachment: fixed;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .xmas-snow {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.24;
+      background-image:
+        radial-gradient(2px 2px at 20px 30px, #ffffff, transparent),
+        radial-gradient(2px 2px at 140px 80px, #fde68a, transparent),
+        radial-gradient(1.5px 1.5px at 260px 45px, #ffffff, transparent),
+        radial-gradient(2.5px 2.5px at 360px 120px, #ffffff, transparent),
+        radial-gradient(1.5px 1.5px at 90px 170px, #fde68a, transparent);
+      background-size: 400px 220px;
+      animation: drift 20s linear infinite;
+    }
+    @keyframes drift {
+      from { background-position: 0 0; }
+      to { background-position: 120px 220px; }
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    /* Matches app pill navigation */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.25rem 0 0.5rem;
+      gap: 1rem;
+    }
+    .brand {
+      color: #fff;
+      text-decoration: none;
+      font-weight: 650;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+    }
+    .pill-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      background: rgba(15, 22, 20, 0.72);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 0.28rem;
+      backdrop-filter: blur(10px);
+    }
+    .pill-nav a {
+      color: rgba(255, 255, 255, 0.78);
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 0.36rem 0.85rem;
+      border-radius: 999px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .pill-nav a:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .pill-nav a.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      padding: 3.75rem 0 2.75rem;
+    }
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: #fff;
+      margin-bottom: 0.85rem;
+    }
+    .hero p {
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 520px;
+      margin: 0 auto 1.75rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.7rem;
+      margin-bottom: 2.75rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.7rem 1.35rem;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 10px 28px rgba(214, 40, 57, 0.35);
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      border: 1px solid var(--border-soft);
+    }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.11); }
+
+    /* Real app hero image */
+    .shot-frame {
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: rgba(8, 20, 16, 0.8);
+      padding: 0.5rem;
+      box-shadow: 0 28px 70px -24px rgba(0, 0, 0, 0.65);
+    }
+    .shot-frame img {
+      width: 100%;
+      display: block;
+      border-radius: 14px;
+    }
+
+    /* Simple 3-card row */
+    .features {
+      padding: 3rem 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 18px;
+      padding: 1.4rem;
+      backdrop-filter: blur(8px);
+    }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 650;
+      color: #fff;
+      margin-bottom: 0.4rem;
+    }
+    .card p {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Minimal origin block */
+    .origin {
+      padding: 1.5rem 0 3.5rem;
+      display: grid;
+      grid-template-columns: 1fr 1.1fr;
+      gap: 2rem;
+      align-items: center;
+    }
+    .origin h2 {
+      font-size: 1.45rem;
+      color: #fff;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.6rem;
+    }
+    .origin p {
+      font-size: 0.92rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+    .origin blockquote {
+      border-left: 2px solid var(--gold);
+      padding-left: 0.9rem;
+      color: #f3f7f5;
+      font-size: 0.9rem;
+      font-style: italic;
+    }
+    .origin img {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid var(--border-soft);
+      display: block;
+    }
+
+    footer {
+      border-top: 1px solid var(--border-soft);
+      padding: 1.75rem 0 2.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 1rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    footer a {
+      color: var(--gold);
+      text-decoration: none;
+    }
+    footer a:hover { text-decoration: underline; }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+    .reveal.in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .xmas-snow { animation: none; }
+    }
+
+    @media (max-width: 760px) {
+      .features { grid-template-columns: 1fr; }
+      .origin { grid-template-columns: 1fr; }
+      .pill-nav .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="xmas-snow" aria-hidden="true"></div>
+
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#">The Rule of Thumb</a>
+      <div class="pill-nav">
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#origin">Origin</a>
+        <a href="./AI_DECLARATION.md">AI Log</a>
+        <a class="active" href="https://github.com/EVINJSUBIN/The-rule-of-thumb/releases/latest">Download</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <h1>Code offline.<br />Keep AI at 30%.</h1>
+      <p>A native Rust desktop app for instant local docs, hands-on coding, and offline error analysis.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/EVINJSUBIN/The-rule-of-thumb/releases/latest">
+          Download Windows .exe
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/EVINJSUBIN/The-rule-of-thumb">
+          GitHub
+        </a>
+      </div>
+      <div class="shot-frame reveal">
+        <img src="./app-screenshot.png" alt="The Rule of Thumb desktop application showing projects and offline practice kits in the Christmas theme" />
+      </div>
+    </header>
+
+    <section id="features" class="features reveal">
+      <div class="card">
+        <h2>Instant Offline Docs</h2>
+        <p>DevDocs pre-indexed in SQLite with fast search, hover previews, and term highlights.</p>
+      </div>
+      <div class="card">
+        <h2>Code, Run &amp; Debug</h2>
+        <p>Write in file tabs, run scripts locally, and match tracebacks to offline docs.</p>
+      </div>
+      <div class="card">
+        <h2>Local AI Mentor</h2>
+        <p>Connects to agy, claude, or Ollama and logs every AI call for Hack Club reviews.</p>
+      </div>
+    </section>
+
+    <section id="origin" class="origin reveal">
+      <div>
+        <h2>Built to keep typing by hand.</h2>
+        <p>Started as a tiny Flask route returning <em>idea,md</em>, now a fast Tauri v2 &amp; Rust desktop app with starter practice projects for learning offline.</p>
+        <blockquote>“Coding is being replaced by AI, but we will still code manually to prove our passions.”</blockquote>
+      </div>
+      <img src="./image.png" alt="Day 1 prototype screenshot of The Rule of Thumb" />
+    </section>
+
+    <footer>
+      <span>The Rule of Thumb · Hack Club Phantom</span>
+      <div style="display:flex;gap:1.25rem">
+        <a href="https://github.com/EVINJSUBIN/The-rule-of-thumb">Source</a>
+        <a href="./AI_DECLARATION.md">AI Declaration</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.1 });
+    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+  </script>
+</body>
+</html>
